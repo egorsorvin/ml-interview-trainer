@@ -1,0 +1,365 @@
+- id: dlbp-what-001
+  topic: dl/backprop
+  type: card
+  question: Что такое backpropagation и чем он отличается от градиентного спуска?
+  difficulty: 1
+  tags:
+  - backprop
+  - gradient-descent
+  answer: |-
+    Backprop — алгоритм, который **считает** градиент лосса по каждому весу сети. Прямой проход вычисляет сеть и запоминает промежуточные значения;
+    обратный идёт от лосса к входу и по правилу цепочки умножает пришедший градиент на локальную производную каждой операции.
+    Градиентный спуск (SGD, Adam) **использует** эти градиенты, чтобы изменить веса. В PyTorch: `loss.backward()` — backprop, `optimizer.step()` — шаг спуска.
+  explanation: Частая ошибка на собеседовании — называть backprop методом оптимизации. Это метод вычисления
+    производных.
+- id: dlbp-order-002
+  topic: dl/backprop
+  type: order
+  question: |-
+    Сеть: $z_1 = w_1 x + b_1$, $h = \text{ReLU}(z_1)$, $z_2 = w_2 h + b_2$, $p = \sigma(z_2)$, $L = -\ln p$.
+    Расставь в порядке вычисления при обратном проходе.
+  difficulty: 2
+  tags:
+  - backprop
+  - chain-rule
+  explanation: |-
+    Каждая производная = производная по следующему узлу × локальная производная звена. Чтобы посчитать узел, нужен уже посчитанный узел ближе к лоссу —
+    поэтому только от конца к началу. $\partial L / \partial w_2$ можно посчитать сразу после $\partial L / \partial z_2$.
+  items:
+  - $\partial L / \partial p$
+  - $\partial L / \partial z_2$
+  - $\partial L / \partial h$
+  - $\partial L / \partial z_1$
+  - $\partial L / \partial w_1$
+- id: dlbp-deriv-003
+  topic: dl/backprop
+  type: mcq
+  question: Для веса $w$ получили $\partial L / \partial w = -2$. Что это значит и что сделает шаг градиентного
+    спуска?
+  difficulty: 1
+  tags:
+  - gradient
+  - interpretation
+  options:
+  - text: При небольшом увеличении $w$ лосс уменьшится примерно вдвое быстрее; шаг $w - \eta \cdot (-2)$
+      увеличит вес
+    correct: true
+  - text: Вес слишком большой, шаг его уменьшит
+    correct: false
+    why: Отрицательный градиент означает, что лосс падает при росте веса — вес увеличится.
+  - text: Лосс равен −2
+    correct: false
+    why: Это производная, а не значение лосса.
+  - text: Вес не влияет на лосс
+    correct: false
+    why: Не влияет — это градиент 0. Здесь влияние заметное.
+  explanation: $\frac{\partial L}{\partial w} \approx \frac{\Delta L}{\Delta w}$ при малом $\Delta w$.
+    Знак — направление, модуль — сила влияния.
+- id: dlbp-chain-004
+  topic: dl/backprop
+  type: mcq
+  question: |-
+    $z_1 = w_1 x + b_1$ при $x = 3$, $h = \text{ReLU}(z_1)$ и $z_1 > 0$, затем $z_2 = w_2 h + b_2$ при $w_2 = -1$.
+    Известно $\partial L / \partial z_2 = 0{,}4$. Чему равно $\partial L / \partial w_1$?
+  difficulty: 2
+  tags:
+  - chain-rule
+  - calculation
+  options:
+  - text: $-1{,}2$
+    correct: true
+  - text: $1{,}2$
+    correct: false
+    why: 'Потерян знак $w_2 = -1$: $0{,}4 \cdot (-1) \cdot 1 \cdot 3$.'
+  - text: $-0{,}4$
+    correct: false
+    why: Не учтена локальная производная $z_1$ по $w_1$, равная $x = 3$.
+  - text: $0$
+    correct: false
+    why: Ноль был бы при $z_1 < 0$ (ReLU выключена). Здесь $z_1 > 0$.
+  explanation: $\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial z_2} \cdot \underbrace{w_2}_{\partial
+    z_2/\partial h} \cdot \underbrace{1}_{\text{ReLU}'} \cdot \underbrace{x}_{\partial z_1/\partial w_1}
+    = 0{,}4 \cdot (-1) \cdot 1 \cdot 3 = -1{,}2$.
+- id: dlbp-local-005
+  topic: dl/backprop
+  type: match
+  question: Сопоставь звено вычислительного графа с его локальной производной.
+  difficulty: 2
+  tags:
+  - local-derivative
+  explanation: '$p - y$ — не локальная производная одного звена, а уже готовая производная log-loss по
+    логиту: произведение двух последних звеньев.'
+  pairs:
+  - left: $z = w x + b$, производная по $w$
+    right: $x$
+  - left: $z = w x + b$, производная по $x$
+    right: $w$
+  - left: $h = \text{ReLU}(z)$ при $z > 0$
+    right: $1$
+  - left: $p = \sigma(z)$
+    right: $p(1 - p)$
+  - left: $L = -\ln p$
+    right: $-1/p$
+  extra_right:
+  - $p - y$
+- id: dlbp-logit-006
+  topic: dl/backprop
+  type: card
+  question: Чему равен градиент лосса по логиту для сигмоиды + binary cross-entropy и для softmax + cross-entropy?
+  difficulty: 2
+  tags:
+  - cross-entropy
+  - logits
+  answer: |-
+    Сигмоида + BCE: $\frac{\partial L}{\partial z} = p - y$.
+    Softmax + CE: $\frac{\partial L}{\partial z_k} = p_k - y_k$, где $y$ — one-hot правильного класса.
+    Предсказанная вероятность минус правильный ответ — поэтому эти пары и используют вместе.
+  explanation: 'Например, $p = 0{,}5$, $y = 1$: градиент $-0{,}5$ — логит надо увеличить. То же выражение
+    было у логистической регрессии.'
+- id: dlbp-efficient-007
+  topic: dl/backprop
+  type: mcq
+  question: Почему градиенты считают обратным проходом, а не численно — сдвигая каждый вес и смотря на
+    изменение лосса?
+  difficulty: 2
+  tags:
+  - efficiency
+  - numerical-gradient
+  options:
+  - text: Численно нужен прогон сети на каждый вес; backprop даёт все градиенты за один обратный проход,
+      переиспользуя посчитанные производные верхних слоёв
+    correct: true
+  - text: Численный способ даёт неверный ответ
+    correct: false
+    why: Он даёт хорошее приближение — поэтому им проверяют backprop (gradient check).
+  - text: Численно нельзя посчитать производную по весам нижних слоёв
+    correct: false
+    why: Можно по любому весу, просто очень дорого.
+  - text: Backprop не требует хранить промежуточные значения
+    correct: false
+    why: Наоборот, требует — это его цена по памяти.
+  explanation: Обратный проход стоит примерно как два прямых. Для сети с миллиардом весов численный способ
+    — миллиарды прогонов на один шаг.
+- id: dlbp-hessian-008
+  topic: dl/backprop
+  type: mcq
+  question: Градиент лосса по весам сети — это…
+  difficulty: 1
+  tags:
+  - gradient
+  - hessian
+  options:
+  - text: набор первых производных лосса, по одной на каждый вес
+    correct: true
+  - text: вторая производная лосса
+    correct: false
+    why: Вторые производные собраны в гессиан; при обучении сетей его обычно не считают — слишком дорого.
+  - text: одно число — производная лосса по всей сети
+    correct: false
+    why: У каждого веса своя производная; градиент — вектор размером с число весов.
+  - text: изменение лосса между двумя эпохами
+    correct: false
+    why: Это разность значений лосса, а не производная.
+  explanation: Направление градиента — куда лосс растёт быстрее всего; шаг делают в противоположную сторону.
+- id: dlbp-layer-009
+  topic: dl/backprop
+  type: mcq
+  question: |-
+    Полносвязный слой $z = Wx + b$, вход $x = [1;\ 2]$, пришло $\delta = \partial L / \partial z = [-0{,}25;\ 0{,}5]$.
+    Чему равен градиент веса $w_{21}$ (нейрон 2, вход 1)?
+  difficulty: 2
+  tags:
+  - linear-layer
+  - matrix-gradient
+  options:
+  - text: $0{,}5$
+    correct: true
+  - text: $1$
+    correct: false
+    why: 'Это $w_{22}$: $\delta_2 \cdot x_2 = 0{,}5 \cdot 2$.'
+  - text: $-0{,}25$
+    correct: false
+    why: 'Это $w_{11}$: $\delta_1 \cdot x_1$.'
+  - text: $-0{,}5$
+    correct: false
+    why: 'Это $w_{12}$: $\delta_1 \cdot x_2$.'
+  explanation: |-
+    $\frac{\partial L}{\partial w_{ij}} = \delta_i \cdot x_j$, вся матрица — $\delta x^\top$, той же формы, что $W$.
+    Вес меняется сильно, если нейрон «ошибается» и вход по этой связи был большим.
+- id: dlbp-transpose-010
+  topic: dl/backprop
+  type: open
+  question: Почему при обратном проходе градиент для предыдущего слоя считается как $W^\top \delta$?
+  difficulty: 3
+  tags:
+  - transpose
+  - chain-rule
+  answer: |-
+    Каждый вход $x_j$ при прямом проходе ушёл во **все** нейроны слоя — с весами из столбца $j$ матрицы $W$.
+    Значит, его сдвиг меняет лосс через все нейроны, и вклады складываются: $\frac{\partial L}{\partial x_j} = \sum_i w_{ij} \delta_i$.
+    Нужные веса — столбец $W$, а суммирование по нейронам — это умножение $W^\top$ на $\delta$.
+    Вперёд читаем строки $W$ («из чего собирает нейрон»), назад — столбцы («куда отдал вход»).
+    Это нужно, чтобы продолжить обратный проход в слой, который выдал $x$; дальше результат умножают на производную активации того слоя.
+  rubric:
+  - Сказал, что каждый вход связан со всеми нейронами слоя
+  - Указал, что вклады по всем путям складываются (правило сложения)
+  - Связал нужные веса со столбцом $W$, а транспонирование — с чтением по столбцам
+  - 'Объяснил, зачем это нужно: передать градиент в предыдущий слой'
+  explanation: 'Пример: $W = [[1;\ 0{,}5];\ [-0{,}5;\ 1]]$, $\delta = [-0{,}25;\ 0{,}5]$: $\partial L
+    / \partial x_1 = 1 \cdot (-0{,}25) + (-0{,}5) \cdot 0{,}5 = -0{,}5$.'
+- id: dlbp-sum-011
+  topic: dl/backprop
+  type: card
+  question: Значение $h$ используется в вычислении в нескольких местах (например, идёт в несколько нейронов).
+    Как считается $\partial L / \partial h$?
+  difficulty: 2
+  tags:
+  - chain-rule
+  - branching
+  answer: |-
+    Как **сумма** вкладов по всем путям: $\frac{\partial L}{\partial h} = \sum_k \frac{\partial L}{\partial z_k} \cdot \frac{\partial z_k}{\partial h}$.
+    Если чуть сдвинуть $h$, лосс изменится через каждый путь, и изменения складываются.
+  explanation: 'На этом же основано поведение PyTorch: `backward()` прибавляет градиенты к `.grad`, а
+    не перезаписывает.'
+- id: dlbp-zerograd-012
+  topic: dl/backprop
+  type: mcq
+  question: Что произойдёт, если в цикле обучения забыть `optimizer.zero_grad()`?
+  difficulty: 1
+  tags:
+  - pytorch
+  - zero-grad
+  options:
+  - text: 'Градиенты будут накапливаться между шагами: каждый `step()` использует сумму градиентов всех
+      прошлых батчей'
+    correct: true
+  - text: 'Ничего: `backward()` перезаписывает `.grad`'
+    correct: false
+    why: '`backward()` прибавляет к `.grad`.'
+  - text: Веса перестанут обновляться
+    correct: false
+    why: Обновляться будут, но на неправильную, растущую величину.
+  - text: PyTorch выдаст ошибку
+    correct: false
+    why: Ошибки не будет — это тихий баг.
+  explanation: 'Накопление используют специально — gradient accumulation: несколько `backward()` на маленьких
+    батчах, затем один `step()` и `zero_grad()`.'
+- id: dlbp-afterbackward-013
+  topic: dl/backprop
+  type: multi
+  question: Что верно сразу после `loss.backward()`, но до `optimizer.step()`? Выбери все верные.
+  difficulty: 2
+  tags:
+  - pytorch
+  - autograd
+  options:
+  - text: У каждого обучаемого веса заполнено поле `.grad`
+    correct: true
+  - text: Значения весов ещё не изменились
+    correct: true
+  - text: Промежуточные значения прямого прохода по умолчанию уже освобождены
+    correct: true
+  - text: Веса уже сдвинуты против градиента
+    correct: false
+    why: Веса меняет только `optimizer.step()`.
+  - text: Градиенты обнулены
+    correct: false
+    why: Обнуляет `zero_grad()`; после `backward()` градиенты как раз появились.
+  explanation: Поэтому повторный `backward()` по тому же графу без `retain_graph=True` падает с ошибкой.
+- id: dlbp-memory-014
+  topic: dl/backprop
+  type: open
+  question: Почему обучение нейросети требует намного больше памяти, чем инференс? Как это смягчают?
+  difficulty: 2
+  tags:
+  - memory
+  - inference
+  answer: |-
+    Обратному проходу нужны значения из прямого: градиент веса — это $\delta \cdot x$ (нужен вход слоя), производная ReLU — знак $z$, производная сигмоиды — $p$.
+    Поэтому при обучении все промежуточные активации хранятся до конца backward; их объём растёт с размером батча, длиной текста, числом и шириной слоёв.
+    Плюс градиенты и состояния оптимизатора (у Adam — два числа на каждый вес).
+    На инференсе обратного прохода нет — `torch.no_grad()` не хранит граф.
+    Смягчают: gradient checkpointing (хранить активации части слоёв, остальные пересчитать в backward), меньший батч с накоплением градиентов, смешанная точность.
+  rubric:
+  - Объяснил, что backward нужны промежуточные активации прямого прохода, и их хранят
+  - 'Указал, от чего растёт объём: размер батча, длина последовательности, число и ширина слоёв'
+  - Упомянул, что на инференсе граф не хранится (`no_grad`)
+  - 'Назвал хотя бы один способ экономии: gradient checkpointing, накопление градиентов, смешанная точность'
+  explanation: Gradient checkpointing — классический обмен памяти на время вычислений.
+- id: dlbp-vanish-015
+  topic: dl/backprop
+  type: mcq
+  question: Сеть из 20 слоёв с сигмоидой. Даже в лучшей точке производная сигмоиды 0,25. Во сколько раз
+    (порядок) уменьшится градиент, дойдя до первого слоя, если учитывать только активации?
+  difficulty: 2
+  tags:
+  - vanishing-gradient
+  - sigmoid
+  options:
+  - text: Примерно в $10^{12}$ раз
+    correct: true
+  - text: В 5 раз ($20 \cdot 0{,}25$)
+    correct: false
+    why: Множители по слоям перемножаются, а не складываются.
+  - text: В 4 раза
+    correct: false
+    why: Это один слой. Через 20 слоёв — $0{,}25^{20}$.
+  - text: 'Не уменьшится: веса компенсируют'
+    correct: false
+    why: Веса могут влиять, но с типичной инициализацией градиент всё равно затухает.
+  explanation: $0{,}25^{20} = 2^{-40} \approx 10^{-12}$. Поэтому в глубоких сетях — ReLU, нормализация
+    и residual-связи.
+- id: dlbp-dead-016
+  topic: dl/backprop
+  type: mcq
+  question: Для конкретного объекта сумма скрытого нейрона $z_1 = -0{,}3$, дальше ReLU. Какой вклад этот
+    объект внесёт в градиент весов этого нейрона?
+  difficulty: 2
+  tags:
+  - relu
+  - gradient
+  options:
+  - text: 'Нулевой: производная ReLU при $z < 0$ равна 0, градиент через нейрон не проходит'
+    correct: true
+  - text: 'Обычный: ReLU влияет только на прямой проход'
+    correct: false
+    why: 'Производная ReLU входит в цепочку: при $z < 0$ она 0 и обнуляет произведение.'
+  - text: Отрицательный, пропорциональный $-0{,}3$
+    correct: false
+    why: Значение $z$ в производную ReLU не входит, важен только знак.
+  - text: Градиент будет бесконечным
+    correct: false
+    why: Проблема ReLU — нулевой, а не бесконечный градиент.
+  explanation: Если так на всех объектах — нейрон «мёртв» и не обучается. Leaky ReLU и GELU пропускают
+    небольшой градиент при $z < 0$.
+- id: dlbp-gradcheck-017
+  topic: dl/backprop
+  type: code
+  question: |-
+    Реализуй `numerical_grad(f, w, eps=1e-5)` — численную производную функции одной переменной центральной разностью
+    $\frac{f(w + \varepsilon) - f(w - \varepsilon)}{2\varepsilon}$.
+    Проверь на лоссе сети: $L(w_1) = -\ln \sigma\big(2 \cdot \text{ReLU}(2 w_1 - 0{,}5) - 1\big)$ при $w_1 = 0{,}5$ — backprop даёт $-2$.
+  difficulty: 2
+  tags:
+  - gradient-check
+  - numerical-gradient
+  explanation: |-
+    Это gradient check: так проверяют собственную реализацию backprop на маленькой сети.
+    Центральная разность точнее односторонней $\frac{f(w + \varepsilon) - f(w)}{\varepsilon}$.
+  language: python
+  starter: |-
+    import math
+
+    def numerical_grad(f, w: float, eps: float = 1e-5) -> float:
+        ...
+  solution: |-
+    import math
+
+    def numerical_grad(f, w, eps=1e-5):
+        return (f(w + eps) - f(w - eps)) / (2 * eps)
+  tests: |-
+    import math
+    sig = lambda z: 1 / (1 + math.exp(-z))
+    L = lambda w1: -math.log(sig(2 * max(0.0, 2 * w1 - 0.5) - 1))
+    assert abs(numerical_grad(L, 0.5) - (-2.0)) < 1e-4
+    assert abs(numerical_grad(lambda w: w ** 2, 3.0) - 6.0) < 1e-4

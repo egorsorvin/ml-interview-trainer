@@ -1,0 +1,402 @@
+- id: dltt-zeroinit-001
+  topic: dl/training_tricks
+  type: mcq
+  question: Все веса скрытого слоя инициализировали одним и тем же числом (например, нулём). Что произойдёт
+    при обучении?
+  difficulty: 1
+  tags:
+  - initialization
+  - symmetry
+  options:
+  - text: Нейроны слоя дадут одинаковые выходы и одинаковые градиенты и останутся одинаковыми навсегда
+      — слой работает как один нейрон
+    correct: true
+  - text: Обучение пойдёт медленнее, но веса со временем разойдутся
+    correct: false
+    why: Градиенты у одинаковых нейронов одинаковые, разойтись им не из-за чего (если нет случайностей
+      вроде dropout).
+  - text: 'Ничего страшного: смещения сломают симметрию'
+    correct: false
+    why: Смещения тоже получают одинаковые градиенты. Симметрию ломают случайные веса.
+  - text: Сеть сразу выдаст NaN
+    correct: false
+    why: Числа будут конечными, проблема в одинаковости нейронов.
+  explanation: Поэтому веса инициализируют случайно, а смещения можно ставить нулями.
+- id: dltt-var-002
+  topic: dl/training_tricks
+  type: mcq
+  question: |-
+    Слой с $n = 512$ входами, веса — случайные со стандартным отклонением 0,1, входы — с дисперсией 1, активаций нет.
+    Что будет с масштабом чисел, если сложить 20 таких слоёв?
+  difficulty: 3
+  tags:
+  - initialization
+  - variance
+  options:
+  - text: Дисперсия растёт примерно в 5 раз на каждом слое — к 20-му слою числа огромные
+    correct: true
+  - text: Масштаб сохраняется, потому что веса маленькие
+    correct: false
+    why: 'Веса маленькие, но слагаемых 512: $\text{Var}(z) = n \cdot \text{Var}(w) \cdot \text{Var}(x)
+      = 512 \cdot 0{,}01 = 5{,}12$.'
+  - text: Дисперсия уменьшается в 10 раз на каждом слое
+    correct: false
+    why: Уменьшаться она будет, только если $n \cdot \text{Var}(w) < 1$.
+  - text: Масштаб зависит только от learning rate
+    correct: false
+    why: Это прямой проход на старте обучения, learning rate тут ни при чём.
+  explanation: 'Нужно $n \cdot \text{Var}(w) \approx 1$: отсюда Xavier ($\text{Var} = 1/n$) и He ($2/n$
+    для ReLU).'
+- id: dltt-init-003
+  topic: dl/training_tricks
+  type: match
+  question: Сопоставь способ инициализации весов с его свойством.
+  difficulty: 2
+  tags:
+  - initialization
+  - xavier
+  - he
+  explanation: Цель обеих схем — держать масштаб сигнала одинаковым во всех слоях на старте обучения.
+  pairs:
+  - left: Xavier (Glorot)
+    right: $\text{Var}(w) = 1/n_{in}$, для tanh и сигмоиды
+  - left: He (Kaiming)
+    right: $\text{Var}(w) = 2/n_{in}$, для ReLU
+  - left: Все веса нули
+    right: нейроны слоя одинаковые и остаются одинаковыми
+  - left: Очень маленький случайный разброс в глубокой сети без нормализации
+    right: сигнал и градиенты затухают от слоя к слою
+  extra_right:
+  - $\text{Var}(w) = n_{in}$, чтобы сигнал рос
+- id: dltt-he-004
+  topic: dl/training_tricks
+  type: card
+  question: Почему в He-инициализации дисперсия весов $2/n_{in}$, а не $1/n_{in}$, как в Xavier?
+  difficulty: 2
+  tags:
+  - he-init
+  - relu
+  answer: |-
+    ReLU обнуляет отрицательную половину значений, и разброс сигнала после неё примерно вдвое меньше.
+    Множитель 2 это компенсирует, и масштаб сохраняется от слоя к слою.
+  explanation: Для tanh и сигмоиды, симметричных около нуля, компенсировать нечего — подходит Xavier.
+- id: dltt-lncalc-005
+  topic: dl/training_tricks
+  type: mcq
+  question: LayerNorm (без $\gamma$ и $\beta$, $\varepsilon \approx 0$) применили к вектору токена $[1;\
+    3;\ 5;\ 7]$. Что получится?
+  difficulty: 2
+  tags:
+  - layernorm
+  - calculation
+  options:
+  - text: $[-1{,}34;\ -0{,}45;\ 0{,}45;\ 1{,}34]$
+    correct: true
+  - text: $[-3;\ -1;\ 1;\ 3]$
+    correct: false
+    why: Это только вычитание среднего, без деления на стандартное отклонение.
+  - text: $[-0{,}6;\ -0{,}2;\ 0{,}2;\ 0{,}6]$
+    correct: false
+    why: Поделили на дисперсию (5), а нужно на стандартное отклонение $\sqrt 5 \approx 2{,}24$.
+  - text: $[0{,}06;\ 0{,}19;\ 0{,}31;\ 0{,}44]$
+    correct: false
+    why: Это деление на сумму (16) — не нормализация.
+  explanation: Среднее 4, отклонения $-3, -1, 1, 3$, дисперсия $(9+1+1+9)/4 = 5$, std $\approx 2{,}24$.
+    Вектор $[2;\ 4;\ 6;\ 8]$ дал бы то же самое — нормализация убирает сдвиг и масштаб.
+- id: dltt-bnln-006
+  topic: dl/training_tricks
+  type: open
+  question: Чем BatchNorm отличается от LayerNorm и почему в трансформерах используют LayerNorm?
+  difficulty: 2
+  tags:
+  - batchnorm
+  - layernorm
+  - transformer
+  answer: |-
+    Обе приводят числа к среднему 0 и стандартному отклонению 1, а затем умножают на обучаемый $\gamma$ и прибавляют обучаемый $\beta$.
+    BatchNorm нормирует каждый признак по объектам батча, LayerNorm — каждый объект (токен) по его собственным признакам.
+    Минусы BatchNorm для текстов: результат зависит от состава и размера батча, при маленьком батче статистика шумная,
+    на инференсе нужны накопленные скользящие средние — поведение train и eval разное, паддинг текстов разной длины портит статистику.
+    LayerNorm от батча не зависит, одинаково работает на обучении и инференсе, на одном тексте и при генерации по одному токену.
+  rubric:
+  - Указал, что BatchNorm нормирует признак по батчу, а LayerNorm — объект (токен) по его признакам
+  - Упомянул обучаемые масштаб и сдвиг ($\gamma$, $\beta$)
+  - 'Назвал хотя бы два минуса BatchNorm для текстов из: зависимость от батча, маленький батч, разное
+    поведение train/eval, паддинг'
+  - Объяснил, что LayerNorm не зависит от батча и одинаково работает на обучении и инференсе
+  explanation: В современных LLM вместо LayerNorm часто RMSNorm.
+- id: dltt-gamma-007
+  topic: dl/training_tricks
+  type: mcq
+  question: Зачем в LayerNorm обучаемые параметры $\gamma$ и $\beta$ и как они обучаются?
+  difficulty: 2
+  tags:
+  - normalization
+  - parameters
+  options:
+  - text: Чтобы сеть могла выбрать удобный масштаб и сдвиг, а не жёстко «среднее 0, std 1»; это обычные
+      веса (старт $\gamma = 1$, $\beta = 0$), их обучает backprop
+    correct: true
+  - text: Это скользящие средние среднего и дисперсии, их обновляют без градиента
+    correct: false
+    why: Скользящие средние есть в BatchNorm, и это не $\gamma$ и $\beta$.
+  - text: Это гиперпараметры, их подбирают по валидации
+    correct: false
+    why: Это обучаемые веса — по числу на каждую позицию вектора.
+  - text: Они нужны, чтобы не делить на ноль
+    correct: false
+    why: Для этого есть маленькое $\varepsilon$ в знаменателе.
+  explanation: Выход $\gamma \hat a + \beta$ похож на $w x + b$; локальные производные по $\gamma$ и $\beta$
+    — $\hat a$ и 1.
+- id: dltt-rms-008
+  topic: dl/training_tricks
+  type: card
+  question: Что такое RMSNorm и где его используют?
+  difficulty: 2
+  tags:
+  - rmsnorm
+  - llm
+  answer: |-
+    Упрощённая LayerNorm: не вычитает среднее, только делит на корень из среднего квадрата, $\text{RMS} = \sqrt{\frac1d \sum a_i^2}$,
+    затем умножает на обучаемый $\gamma$ (сдвига $\beta$ нет). Одна статистика вместо двух — быстрее, качество почти то же.
+    Используется в LLaMA, Mistral, Qwen, Gemma — большинстве современных открытых LLM.
+  explanation: LayerNorm остаётся в BERT, GPT-2 и многих энкодерах.
+- id: dltt-bneval-009
+  topic: dl/training_tricks
+  type: mcq
+  question: Модель с BatchNorm хорошо работает на валидации, а в проде, где запросы приходят по одному,
+    — плохо. Самая вероятная причина?
+  difficulty: 3
+  tags:
+  - batchnorm
+  - inference
+  options:
+  - text: 'Модель на инференсе в режиме `train()`: BatchNorm считает статистику по «батчу» из одного объекта
+      вместо накопленных скользящих средних'
+    correct: true
+  - text: BatchNorm в принципе не работает на одном объекте
+    correct: false
+    why: В режиме `eval()` он использует накопленные при обучении средние и работает нормально.
+  - text: Скользящие средние сбрасываются при сохранении модели
+    correct: false
+    why: Они сохраняются как буферы модели вместе с весами.
+  - text: Нужно отключить `torch.no_grad()`
+    correct: false
+    why: '`no_grad` влияет на подсчёт градиентов, а не на поведение BatchNorm.'
+  explanation: Перед инференсом обязательно `model.eval()` — он переключает BatchNorm на скользящие средние
+    и выключает dropout.
+- id: dltt-residual-010
+  topic: dl/training_tricks
+  type: open
+  question: Что такое residual-связь и почему она помогает обучать глубокие сети?
+  difficulty: 2
+  tags:
+  - residual
+  - vanishing-gradient
+  answer: |-
+    Выход блока прибавляют к его входу: $y = x + F(x)$, блок учит поправку к входу.
+    Производная $\partial y / \partial x = 1 + F'(x)$: даже если $F' \approx 0$, есть слагаемое 1 — прямой путь, по которому градиент
+    доходит до нижних слоёв, не умножаясь на маленькие числа.
+    Кроме того, бесполезному блоку достаточно выучить $F \approx 0$, чтобы пропускать вход как есть — поэтому добавление слоёв не портит качество.
+    В ResNet это позволило обучать сети из 100+ слоёв; в трансформере вокруг каждого attention и FFN стоит residual-связь.
+  rubric:
+  - Записал $y = x + F(x)$ или объяснил, что выход блока складывается со входом
+  - Объяснил, что производная $1 + F′$ даёт прямой путь градиенту и он не затухает
+  - Упомянул, что блоку легко выучить «ничего не делать» ($F \approx 0$)
+  - 'Привёл пример использования: ResNet или трансформер'
+  explanation: Та же идея аддитивного обновления — в cell state LSTM и в бустинге.
+- id: dltt-preln-011
+  topic: dl/training_tricks
+  type: mcq
+  question: Чем Pre-LN отличается от Post-LN в трансформере и что используют современные LLM?
+  difficulty: 3
+  tags:
+  - pre-ln
+  - post-ln
+  - transformer
+  options:
+  - text: Pre-LN нормирует вход перед attention/FFN, а residual-путь остаётся «чистым» — обучение стабильнее;
+      так делают GPT-2, LLaMA и почти все современные LLM
+    correct: true
+  - text: Pre-LN нормирует после сложения с residual — так было в исходном трансформере
+    correct: false
+    why: Это Post-LN (исходный трансформер, BERT).
+  - text: Разницы нет, это разные названия одного блока
+    correct: false
+    why: Разница в положении LayerNorm относительно residual — это влияет на стабильность обучения глубоких
+      моделей.
+  - text: Pre-LN использует BatchNorm, Post-LN — LayerNorm
+    correct: false
+    why: Оба варианта — про LayerNorm (или RMSNorm).
+  explanation: 'Pre-LN: $x + \text{Attn}(\text{LN}(x))$. Post-LN: $\text{LN}(x + \text{Attn}(x))$ — глубокие
+    модели с ним обучать труднее, нужен аккуратный warmup.'
+- id: dltt-dropout-012
+  topic: dl/training_tricks
+  type: mcq
+  question: Dropout с $p = 0{,}5$ (inverted). Выходы слоя $[2;\ 4;\ 1;\ 3]$, на этом шаге выключены 2-й
+    и 4-й нейроны. Что пойдёт дальше при обучении?
+  difficulty: 2
+  tags:
+  - dropout
+  - calculation
+  options:
+  - text: $[4;\ 0;\ 2;\ 0]$
+    correct: true
+  - text: $[2;\ 0;\ 1;\ 0]$
+    correct: false
+    why: 'Не учтено масштабирование: оставшиеся выходы делят на $1 - p = 0{,}5$.'
+  - text: $[1;\ 0;\ 0{,}5;\ 0]$
+    correct: false
+    why: Умножили на $1 - p$, а нужно делить.
+  - text: $[2;\ 4;\ 1;\ 3]$
+    correct: false
+    why: Так будет на инференсе (dropout выключен), а не при обучении.
+  explanation: Деление на $1 - p$ сохраняет средний масштаб выходов, поэтому на инференсе ничего пересчитывать
+    не нужно.
+- id: dltt-eval-013
+  topic: dl/training_tricks
+  type: multi
+  question: Что верно про `model.eval()` и `torch.no_grad()`? Выбери все верные.
+  difficulty: 2
+  tags:
+  - pytorch
+  - eval
+  - no-grad
+  options:
+  - text: '`model.eval()` выключает dropout'
+    correct: true
+  - text: '`model.eval()` переключает BatchNorm на накопленные скользящие средние'
+    correct: true
+  - text: '`torch.no_grad()` отключает запись графа и экономит память'
+    correct: true
+  - text: '`model.eval()` отключает подсчёт градиентов'
+    correct: false
+    why: Нет, для этого нужен `no_grad()` или `inference_mode()`.
+  - text: Для инференса достаточно одного `no_grad()`
+    correct: false
+    why: Без `eval()` dropout будет случайно выключать нейроны, а BatchNorm — считать статистику по текущему
+      батчу.
+  explanation: 'На инференсе нужны оба. Забытый `model.eval()` — классический баг: прогнозы «шумят» от
+    запуска к запуску.'
+- id: dltt-curves-014
+  topic: dl/training_tricks
+  type: match
+  question: Сопоставь поведение кривых train loss и val loss с диагнозом.
+  difficulty: 2
+  tags:
+  - diagnostics
+  - loss-curves
+  explanation: При переобучении — early stopping с лучшим checkpoint, dropout, weight decay, больше данных.
+  pairs:
+  - left: train падает, val после минимума растёт
+    right: переобучение
+  - left: обе высокие и падают очень медленно
+    right: 'недообучение: мала модель, мал learning rate или мало эпох'
+  - left: лосс скачет, растёт, появляется NaN
+    right: слишком большой learning rate или взрыв градиента
+  - left: обе падают и выходят на плато рядом
+    right: обучение идёт нормально
+  extra_right:
+  - мёртвые нейроны в выходном слое
+- id: dltt-sanity-015
+  topic: dl/training_tricks
+  type: open
+  question: Ты написал код обучения классификатора текстов. Как быстро проверить, что в нём нет ошибок,
+    до долгого обучения?
+  difficulty: 2
+  tags:
+  - debugging
+  - sanity-check
+  answer: |-
+    1. Переобучить один маленький батч (10–20 примеров): исправная сеть доведёт лосс почти до нуля. Если не может — ошибка в коде:
+       перепутаны метки, не тот лосс, softmax применён дважды, забыт `zero_grad`, неправильные размерности.
+    2. Проверить стартовый лосс: для $K$ классов со случайными весами cross-entropy около $\ln K$.
+    3. Смотреть на норму градиента и логировать её вместе с лоссом.
+    4. Проверить данные глазами: несколько примеров с метками после всей предобработки и токенизации.
+  rubric:
+  - Предложил переобучить один маленький батч и ожидать лосс около нуля
+  - Назвал проверку стартового лосса около $\ln K$
+  - Назвал хотя бы одну типичную ошибку, которую это ловит (метки, лосс, двойной softmax, zero_grad, размерности)
+  - 'Предложил ещё одну проверку: норма градиента или просмотр данных после предобработки'
+  explanation: Проверка «переобучить один батч» отделяет баги в коде от проблем с гиперпараметрами.
+- id: dltt-initloss-016
+  topic: dl/training_tricks
+  type: mcq
+  question: Классификатор на 10 тем со случайно инициализированными весами. Какой cross-entropy лосс ожидаешь
+    на первом шаге?
+  difficulty: 2
+  tags:
+  - cross-entropy
+  - sanity-check
+  options:
+  - text: Около 2,3
+    correct: true
+  - text: Около 0
+    correct: false
+    why: Ноль — у идеальной модели. Случайная угадывает равномерно.
+  - text: Около 0,1
+    correct: false
+    why: Это вероятность каждого класса ($1/10$), а лосс — $-\ln 0{,}1$.
+  - text: Около 10
+    correct: false
+    why: Лосс сильно больше $\ln K$ на старте — признак плохой инициализации или ошибки в данных.
+  explanation: Случайная модель даёт каждому классу примерно $1/K$, лосс $-\ln(1/K) = \ln 10 \approx 2{,}30$.
+- id: dltt-nan-017
+  topic: dl/training_tricks
+  type: multi
+  question: Во время обучения лосс стал NaN. Что из этого может быть причиной? Выбери все верные.
+  difficulty: 2
+  tags:
+  - nan
+  - debugging
+  options:
+  - text: Слишком большой learning rate или взрыв градиента
+    correct: true
+  - text: 'Логарифм от нуля: лосс посчитан от вероятностей, а не от логитов'
+    correct: true
+  - text: Переполнение в половинной точности (fp16)
+    correct: true
+  - text: Dropout с $p = 0{,}1$
+    correct: false
+    why: Dropout зануляет и масштабирует выходы, к NaN он не приводит.
+  - text: Использование LayerNorm
+    correct: false
+    why: Нормализация, наоборот, стабилизирует масштаб; $\varepsilon$ защищает от деления на ноль.
+  explanation: 'Что делать: уменьшить lr, добавить warmup и обрезку градиента, считать лосс от логитов,
+    использовать bf16 или масштабирование лосса в fp16, проверить данные.'
+- id: dltt-llmdrop-018
+  topic: dl/training_tricks
+  type: mcq
+  question: Почему при предобучении больших LLM dropout часто не используют вовсе?
+  difficulty: 3
+  tags:
+  - dropout
+  - llm
+  - pretraining
+  options:
+  - text: Данных так много, что модель видит большинство текстов один раз и почти не переобучается — регуляризация
+      не нужна, а dropout лишь замедляет обучение
+    correct: true
+  - text: Dropout несовместим с attention
+    correct: false
+    why: 'Совместим: в BERT и исходном трансформере dropout 0,1 стоит в том числе на attention.'
+  - text: Его заменяет LayerNorm
+    correct: false
+    why: Нормализация решает проблему масштаба, а не переобучения.
+  - text: Dropout работает только в свёрточных сетях
+    correct: false
+    why: Его используют в MLP, RNN, трансформерах.
+  explanation: При дообучении на небольших данных dropout снова бывает полезен.
+- id: dltt-earlystop-019
+  topic: dl/training_tricks
+  type: card
+  question: Как работает early stopping и какую модель брать в итоге?
+  difficulty: 1
+  tags:
+  - early-stopping
+  - checkpoint
+  answer: |-
+    После каждой эпохи (или каждые N шагов) считают лосс или метрику на валидации. Если она не улучшается несколько проверок подряд (patience) — обучение останавливают.
+    Берут **лучший сохранённый checkpoint** (снимок весов в момент минимума val loss), а не последний.
+  explanation: Валидация для early stopping должна быть отдельной от финального теста, иначе оценка качества
+    будет оптимистичной.
