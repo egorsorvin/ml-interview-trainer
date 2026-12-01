@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 
@@ -174,7 +175,16 @@ def test_double_submit_is_ignored(client):
     )
     page = client.get(f"/s/{sid}")
     qid = re.search(r'name="qid" value="([^"]+)"', page.text).group(1)
+    # ответ должен подходить к типу вопроса: случайная сессия может начаться с «сопоставь» или «порядка»
+    from app.db import db
+
+    with db() as conn:
+        q = json.loads(conn.execute("SELECT data FROM questions WHERE id=?", (qid,)).fetchone()["data"])
     data = {"qid": qid, "choice": "0", "rating": "3", "time_ms": "1"}
+    if q["type"] == "match":
+        data |= {f"m{i}": str(i) for i in range(len(q["pairs"]))}
+    elif q["type"] == "order":
+        data["order"] = [str(i) for i in range(len(q["items"]))]
     first = client.post(f"/s/{sid}/answer", data=data, follow_redirects=False)
     assert first.headers["location"].startswith("/r/")
     # тот же qid второй раз: очередь уже ушла вперёд → запись не создаётся, просто возвращаем на текущий вопрос
@@ -411,7 +421,6 @@ def test_match_and_order_scoring(client):
 # голос и проверка моделью (OpenRouter подменён)
 # ---------------------------------------------------------------------------------------------------------------
 
-import json  # noqa: E402
 from datetime import UTC
 
 GOOD_GRADE = (
