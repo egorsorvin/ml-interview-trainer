@@ -6,15 +6,19 @@
 {% if empty %}
   <div class="banner warn">Для этого режима сейчас нет подходящих вопросов.</div>
 {% endif %}
-{% if sync and sync.errors %}
+{% if sync and sync.errors and me.is_admin %}
   <div class="banner bad">В файлах вопросов есть ошибки ({{ sync.errors|length }}). <a href="/import">Посмотреть</a></div>
 {% endif %}
 
 {% if d.total == 0 %}
   <div class="card">
     <h2 style="margin-top:0">Вопросов пока нет</h2>
+    {% if me.is_admin %}
     <p>Положи YAML-файлы в папку <code>questions/</code> или вставь батч на странице импорта.</p>
     <a class="btn primary" href="/import">Импортировать вопросы</a>
+    {% else %}
+    <p>Админ ещё не открыл вопросы. Загляни позже.</p>
+    {% endif %}
   </div>
 {% else %}
   <div class="stats">

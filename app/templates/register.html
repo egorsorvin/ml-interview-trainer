@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Регистрация{% endblock %}
+{% block content %}
+<h1>Регистрация</h1>
+<p class="muted">Нужен код доступа: его выдаёт админ.</p>
+{% if error %}<div class="banner bad">{{ error }}</div>{% endif %}
+<form method="post" action="/register" class="card" style="max-width:420px">
+  <label class="small muted">Код доступа<input type="text" name="code" value="{{ code }}" autocapitalize="none" required></label>
+  <label class="small muted" style="display:block;margin-top:10px">Логин <span class="small">(латиница, цифры, . _ -)</span><input type="text" name="login" value="{{ login }}" autocomplete="username" autocapitalize="none" required></label>
+  <label class="small muted" style="display:block;margin-top:10px">Пароль <span class="small">(от 8 символов)</span><input type="password" name="password" autocomplete="new-password" required></label>
+  <label class="small muted" style="display:block;margin-top:10px">Пароль ещё раз<input type="password" name="password2" autocomplete="new-password" required></label>
+  <label class="opt static" style="cursor:pointer;margin:14px 0 0">
+    <input type="checkbox" name="consent" required>
+    <span class="small">Мои текстовые ответы и расшифровки голосовых ответов сохраняются и могут использоваться в обезличенном виде, чтобы оценивать и улучшать автоматическую проверку. Записи голоса не хранятся.</span>
+  </label>
+  <div class="actions"><button class="btn primary" type="submit">Зарегистрироваться</button></div>
+  <p class="muted small" style="margin:0">Восстановления пароля по почте нет: если забудешь, напиши админу. <a href="/login">Уже есть аккаунт</a></p>
+</form>
+{% endblock %}

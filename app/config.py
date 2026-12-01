@@ -25,6 +25,13 @@ DATA_DIR = Path(os.environ.get("TRAINER_DATA", BASE_DIR / "data"))
 DB_PATH = DATA_DIR / "trainer.db"
 QUESTIONS_DIR = Path(os.environ.get("TRAINER_QUESTIONS", BASE_DIR / "questions"))
 
+# --- аккаунты ---
+# TRAINER_AUTH=0 — без входа, всё от имени админа (локальный запуск на 127.0.0.1)
+AUTH = os.environ.get("TRAINER_AUTH", "1") != "0"
+SECURE_COOKIE = os.environ.get("TRAINER_SECURE_COOKIE", "0") == "1"  # 1 за HTTPS
+SESSION_DAYS = 60
+USER_DAILY_LLM_LIMIT = float(os.environ.get("TRAINER_USER_DAILY_LLM_LIMIT", 0.3))  # USD в день на обычного пользователя
+
 NEW_PER_DAY = int(os.environ.get("TRAINER_NEW_PER_DAY", 15))
 DUE_LIMIT = 80  # максимум повторений в одной ежедневной сессии
 DEFAULT_SESSION_N = 10

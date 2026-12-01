@@ -22,7 +22,8 @@ import httpx
 from pydantic import BaseModel, ValidationError, field_validator
 
 from . import config, settings, srs
-from .db import iso, local_month_start, utcnow
+from .auth import LOCAL_USER, User
+from .db import iso, local_day_start, local_month_start, utcnow
 
 _TRANSPORT: httpx.AsyncBaseTransport | None = None  # подменяется в тестах
 
@@ -44,11 +45,26 @@ def month_spend(conn: sqlite3.Connection) -> float:
     )
 
 
-def ensure_budget(conn: sqlite3.Connection) -> None:
+def day_spend(conn: sqlite3.Connection, uid: int) -> float:
+    return float(
+        conn.execute(
+            "SELECT COALESCE(SUM(cost),0) FROM api_calls WHERE user_id=? AND ts>=?", (uid, local_day_start())
+        ).fetchone()[0]
+    )
+
+
+def ensure_budget(conn: sqlite3.Connection, user: User = LOCAL_USER) -> None:
     limit = settings.llm_cfg(conn)["monthly_limit"]
     if limit > 0 and month_spend(conn) >= limit:
+        if not user.is_admin:
+            raise BudgetExceeded("Проверка ответов моделью сейчас недоступна. Оцени ответ сам по эталону.")
         raise BudgetExceeded(
             f"Месячный лимит расходов на проверку (${limit:.2f}) исчерпан. Подними его в настройках или отвечай без проверки."
+        )
+    # у обычного пользователя ещё и дневной лимит: один человек не выбирает весь месячный бюджет
+    if not user.is_admin and day_spend(conn, user.id) >= config.USER_DAILY_LLM_LIMIT:
+        raise BudgetExceeded(
+            "Дневной лимит проверок моделью исчерпан, завтра он обновится. Оцени ответ сам по эталону."
         )
 
 
@@ -61,10 +77,13 @@ def record_call(
     session_id: int | None,
     question_id: str | None,
     detail: dict,
+    user_id: int = LOCAL_USER.id,
 ) -> int:
     cur = conn.execute(
-        "INSERT INTO api_calls(ts, kind, model, cost, estimated, session_id, question_id, detail) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO api_calls(user_id, ts, kind, model, cost, estimated, session_id, question_id, detail)"
+        " VALUES(?,?,?,?,?,?,?,?,?)",
         (
+            user_id,
             iso(utcnow()),
             kind,
             model,
@@ -193,12 +212,13 @@ async def transcribe(
     session_id: int | None = None,
     question_id: str | None = None,
     allow_empty: bool = False,
+    user: User = LOCAL_USER,
 ) -> dict:
     if not wav or len(wav) < 1000:
         raise LLMError("Запись пустая или слишком короткая.")
     if len(wav) > config.MAX_AUDIO_BYTES:
         raise LLMError("Запись слишком длинная (больше 24 МБ). Раздели ответ на части.")
-    ensure_budget(conn)
+    ensure_budget(conn, user)
     cfg = settings.llm_cfg(conn)
     seconds = wav_seconds(wav)
     terms = glossary(conn)
@@ -240,6 +260,7 @@ async def transcribe(
         session_id,
         question_id,
         {"seconds": seconds, "chars": len(text), "keyterms": used_terms},
+        user.id,
     )
     if not text and not allow_empty:
         raise LLMError("Речь не распознана: запись тихая или пустая. Проверь микрофон и попробуй ещё раз.")
@@ -390,9 +411,11 @@ async def _chat(messages: list[dict], model: str, max_tokens: int = 1800) -> tup
     return content, float(cost), estimated
 
 
-async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: int | None = None) -> dict:
+async def grade(
+    conn: sqlite3.Connection, q: dict, answer: str, *, session_id: int | None = None, user: User = LOCAL_USER
+) -> dict:
     """Оценивает ответ по эталону. Возвращает результат и id сохранённой проверки (check_id)."""
-    ensure_budget(conn)
+    ensure_budget(conn, user)
     cfg = settings.llm_cfg(conn)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -417,7 +440,15 @@ async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: i
             ]
     if out is None:
         record_call(
-            conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], {"error": last_err}
+            conn,
+            "grade",
+            cfg["grader_model"],
+            total_cost,
+            any_estimated,
+            session_id,
+            q["id"],
+            {"error": last_err},
+            user.id,
         )
         raise LLMError("Модель вернула ответ в неверном формате дважды. Попробуй ещё раз или оцени вручную.")
 
@@ -435,15 +466,19 @@ async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: i
         "model": cfg["grader_model"],
         "transcript": answer,
     }
-    check_id = record_call(conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], result)
+    check_id = record_call(
+        conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], result, user.id
+    )
     return {**result, "check_id": check_id, "cost": total_cost}
 
 
-def load_check(conn: sqlite3.Connection, check_id: int, session_id: int, question_id: str) -> dict | None:
-    """Результат ранее выполненной проверки, если он относится к этой сессии и этому вопросу."""
+def load_check(
+    conn: sqlite3.Connection, check_id: int, session_id: int, question_id: str, uid: int = LOCAL_USER.id
+) -> dict | None:
+    """Результат ранее выполненной проверки, если он относится к этой сессии, вопросу и пользователю."""
     row = conn.execute(
-        "SELECT detail FROM api_calls WHERE id=? AND kind='grade' AND session_id=? AND question_id=?",
-        (check_id, session_id, question_id),
+        "SELECT detail FROM api_calls WHERE id=? AND kind='grade' AND session_id=? AND question_id=? AND user_id=?",
+        (check_id, session_id, question_id, uid),
     ).fetchone()
     if not row:
         return None

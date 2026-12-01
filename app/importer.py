@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -126,6 +127,138 @@ def sync_files(conn: sqlite3.Connection) -> Report:
             conn.execute("UPDATE questions SET active=0 WHERE id=?", (row["id"],))
             report.deactivated += 1
     return report
+
+
+# --- батчи и публикация ---
+
+
+def batches(conn: sqlite3.Connection) -> list[dict]:
+    """Файлы вопросов (батчи) с числом вопросов, темами и пометкой «опубликован»."""
+    rows = conn.execute(
+        "SELECT q.source, COUNT(*) n, GROUP_CONCAT(DISTINCT q.topic) topics, MIN(q.created_at) created,"
+        " p.source IS NOT NULL published"
+        " FROM questions q LEFT JOIN published_sources p ON p.source=q.source"
+        " WHERE q.active=1 GROUP BY q.source ORDER BY q.source DESC"
+    ).fetchall()
+    return [
+        {
+            "source": r["source"],
+            "n": r["n"],
+            "topics": sorted(set((r["topics"] or "").split(","))),
+            "created": r["created"],
+            "published": bool(r["published"]),
+        }
+        for r in rows
+    ]
+
+
+def set_published(conn: sqlite3.Connection, sources: set[str]) -> None:
+    """Опубликованы ровно эти батчи (из числа активных), остальные скрыты от обычных пользователей."""
+    known = {b["source"] for b in batches(conn)}
+    with tx(conn):
+        if known:
+            conn.execute(f"DELETE FROM published_sources WHERE source IN ({','.join('?' * len(known))})", sorted(known))
+        conn.executemany(
+            "INSERT INTO published_sources(source, published_at) VALUES(?,?)",
+            [(s, iso(utcnow())) for s in sorted(sources & known)],
+        )
+
+
+# --- стирание вопросов ---
+
+_ITEM_START = re.compile(r"^- ", re.M)
+# id — ключ верхнего уровня элемента: «- id: …» или «  id: …», если элемент начинается с другого ключа
+_ITEM_ID = re.compile(r"^(?:- |  )id:\s*['\"]?([^'\"\s#]+)", re.M)
+
+
+def _cut_items(text: str, ids: set[str]) -> str:
+    """Убирает из YAML-списка элементы с этими id, не трогая остальной текст (комментарии, форматирование)."""
+    starts = [m.start() for m in _ITEM_START.finditer(text)]
+    if not starts:
+        return text
+    out = [text[: starts[0]]]
+    for i, a in enumerate(starts):
+        chunk = text[a : starts[i + 1] if i + 1 < len(starts) else len(text)]
+        m = _ITEM_ID.search(chunk)
+        if m and m.group(1) in ids:
+            continue
+        out.append(chunk)
+    return "".join(out)
+
+
+def find_for_delete(conn: sqlite3.Connection, ids: list[str]) -> tuple[list[dict], list[str], int]:
+    """Найденные вопросы, ненайденные id и сколько ответов (всех пользователей) будет стёрто."""
+    found, missing = [], []
+    for qid in dict.fromkeys(ids):
+        row = conn.execute("SELECT id, topic, source, data FROM questions WHERE id=?", (qid,)).fetchone()
+        if row is None:
+            missing.append(qid)
+        else:
+            found.append(
+                {"id": row["id"], "topic": row["topic"], "source": row["source"], "q": json.loads(row["data"])}
+            )
+    n_reviews = 0
+    if found:
+        marks = ",".join("?" * len(found))
+        n_reviews = conn.execute(
+            f"SELECT COUNT(*) FROM reviews WHERE question_id IN ({marks})", [x["id"] for x in found]
+        ).fetchone()[0]
+    return found, missing, n_reviews
+
+
+def delete_questions(conn: sqlite3.Connection, ids: list[str]) -> list[str]:
+    """Стирает вопросы насовсем: из файлов, из базы, вместе с историей ответов всех пользователей.
+
+    Записи о расходах на проверку остаются (иначе сломается учёт лимита), но без текста ответа.
+    Возвращает id, которые действительно стёрты.
+    """
+    found, _, _ = find_for_delete(conn, ids)
+    if not found:
+        return []
+    gone = {x["id"] for x in found}
+
+    # 1. файлы: сначала проверяем, что после вырезания остаются ровно нужные вопросы, и только потом пишем
+    by_file: dict[str, set[str]] = {}
+    for x in found:
+        if x["source"]:
+            by_file.setdefault(x["source"], set()).add(x["id"])
+    writes = []
+    for rel, cut in by_file.items():
+        path = config.QUESTIONS_DIR / rel
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        before = parse_text(text, rel)
+        new_text = _cut_items(text, cut)
+        after = parse_text(new_text, rel) if new_text.strip() else None
+        expected = {q.id for q in before.questions} - cut
+        got = {q.id for q in after.questions} if after else set()
+        if got != expected:
+            raise ValueError(f"Не удалось аккуратно вырезать вопросы из {rel}: файлы не изменены, ничего не стёрто")
+        writes.append((path, new_text if got else None))
+
+    # 2. база
+    marks = ",".join("?" * len(gone))
+    params = sorted(gone)
+    with tx(conn):
+        conn.execute(f"DELETE FROM reviews WHERE question_id IN ({marks})", params)
+        conn.execute(f"DELETE FROM cards WHERE question_id IN ({marks})", params)
+        conn.execute(f"UPDATE api_calls SET question_id=NULL, detail='{{}}' WHERE question_id IN ({marks})", params)
+        conn.execute(f"DELETE FROM questions WHERE id IN ({marks})", params)
+        # из начатых сессий убираем стёртые вопросы, позицию сдвигаем на число убранных до неё
+        for s in conn.execute("SELECT id, items, idx FROM sessions").fetchall():
+            items = json.loads(s["items"])
+            if not any(it[0] in gone for it in items):
+                continue
+            kept = [it for it in items if it[0] not in gone]
+            idx = sum(1 for it in items[: s["idx"]] if it[0] not in gone)
+            conn.execute("UPDATE sessions SET items=?, idx=? WHERE id=?", (json.dumps(kept), idx, s["id"]))
+    for path, new_text in writes:
+        if new_text is None:
+            path.unlink()
+        else:
+            path.write_text(new_text, encoding="utf-8")
+    return params
 
 
 # --- вставка батча из текста (из UI) ---

@@ -23,18 +23,21 @@ CREATE TABLE IF NOT EXISTS questions(
 CREATE INDEX IF NOT EXISTS ix_questions_topic ON questions(topic);
 
 CREATE TABLE IF NOT EXISTS cards(
-    question_id TEXT PRIMARY KEY REFERENCES questions(id),
+    user_id INTEGER NOT NULL,
+    question_id TEXT NOT NULL REFERENCES questions(id),
     fsrs TEXT NOT NULL,
     due TEXT NOT NULL,
     reps INTEGER NOT NULL DEFAULT 0,
     lapses INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
-    last_review TEXT
+    last_review TEXT,
+    PRIMARY KEY(user_id, question_id)
 );
-CREATE INDEX IF NOT EXISTS ix_cards_due ON cards(due);
+CREATE INDEX IF NOT EXISTS ix_cards_due ON cards(user_id, due);
 
 CREATE TABLE IF NOT EXISTS reviews(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
     question_id TEXT NOT NULL,
     session_id INTEGER,
     ts TEXT NOT NULL,
@@ -47,11 +50,13 @@ CREATE TABLE IF NOT EXISTS reviews(
 );
 CREATE INDEX IF NOT EXISTS ix_reviews_q ON reviews(question_id);
 CREATE INDEX IF NOT EXISTS ix_reviews_ts ON reviews(ts);
+CREATE INDEX IF NOT EXISTS ix_reviews_user ON reviews(user_id, question_id);
 
 -- обращения к платным API (распознавание речи и проверка ответов): учёт расходов + сохранённые результаты проверки
 CREATE TABLE IF NOT EXISTS api_calls(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,
+    user_id INTEGER,
     kind TEXT NOT NULL,               -- 'stt' | 'grade'
     model TEXT NOT NULL,
     cost REAL NOT NULL DEFAULT 0,     -- USD
@@ -62,13 +67,55 @@ CREATE TABLE IF NOT EXISTS api_calls(
 );
 CREATE INDEX IF NOT EXISTS ix_api_calls_ts ON api_calls(ts);
 
+-- общие настройки (модели и лимит проверки); личные — в user_settings
 CREATE TABLE IF NOT EXISTS settings(
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_settings(
+    user_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY(user_id, key)
+);
+
+CREATE TABLE IF NOT EXISTS users(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    login TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    pw_hash TEXT NOT NULL,
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    invite_code TEXT,
+    created_at TEXT NOT NULL
+);
+
+-- вход: в cookie лежит случайный токен, в базе только его sha256
+CREATE TABLE IF NOT EXISTS auth_tokens(
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS invites(
+    code TEXT PRIMARY KEY,
+    max_uses INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+-- батчи (файлы вопросов), которые видят обычные пользователи; админ видит всё
+CREATE TABLE IF NOT EXISTS published_sources(
+    source TEXT PRIMARY KEY,
+    published_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sessions(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
     mode TEXT NOT NULL,
     topic TEXT,
     tag TEXT,
@@ -122,9 +169,51 @@ def get_db():
         yield conn
 
 
+ADMIN_ID = 1  # вся история, накопленная до появления аккаунтов, принадлежит первому (админскому) пользователю
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _migrate_to_users(conn: sqlite3.Connection) -> None:
+    """База без аккаунтов → история, расписание и личные настройки переходят пользователю ADMIN_ID."""
+    if "cards" in _tables(conn) and "user_id" not in _columns(conn, "cards"):
+        conn.execute("ALTER TABLE cards RENAME TO cards_old")
+        conn.execute("DROP INDEX IF EXISTS ix_cards_due")
+    for table in ("reviews", "sessions", "api_calls"):
+        if table in _tables(conn) and "user_id" not in _columns(conn, table):
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER NOT NULL DEFAULT {ADMIN_ID}")
+
+
+def _tables(conn: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
 def init_db() -> None:
     with db() as conn:
+        tables = _tables(conn)
+        if "cards" in tables and "user_id" not in _columns(conn, "cards"):
+            backup = config.DATA_DIR / f"trainer-before-accounts-{utcnow():%Y%m%d-%H%M%S}.db"
+            conn.execute("VACUUM INTO ?", (str(backup),))  # копия на случай, если миграция что-то испортит
+            with tx(conn):
+                _migrate_to_users(conn)
         conn.executescript(SCHEMA)
+        with tx(conn):
+            if "cards_old" in _tables(conn):
+                conn.execute(
+                    "INSERT INTO cards(user_id, question_id, fsrs, due, reps, lapses, created_at, last_review)"
+                    f" SELECT {ADMIN_ID}, question_id, fsrs, due, reps, lapses, created_at, last_review FROM cards_old"
+                )
+                conn.execute("DROP TABLE cards_old")
+            for key in ("paused_topics", "srs"):  # личные настройки уходят из общей таблицы
+                row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+                if row:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO user_settings(user_id, key, value) VALUES(?,?,?)",
+                        (ADMIN_ID, key, row[0]),
+                    )
+                    conn.execute("DELETE FROM settings WHERE key=?", (key,))
 
 
 # --- время: в БД всё в UTC, формат сортируется как строка ---

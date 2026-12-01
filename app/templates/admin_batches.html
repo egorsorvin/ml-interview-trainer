@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Батчи{% endblock %}
+{% block content %}
+<p class="small"><a href="/admin">← админ</a></p>
+<h1>Батчи и публикация</h1>
+<p class="muted">Обычные пользователи видят только отмеченные батчи. Ты видишь всё. Если вопрос из опубликованного батча исправить новым импортом, он переедет в новый батч и будет скрыт, пока его не опубликуешь.</p>
+{% if saved %}<div class="banner ok">Сохранено.</div>{% endif %}
+<form method="post" action="/admin/batches">
+  <div class="actions">
+    <button class="btn primary" type="submit">Сохранить</button>
+    <button class="btn small" type="button" onclick="document.querySelectorAll('input[name=published]').forEach(function(c){c.checked=true})">Отметить все</button>
+    <button class="btn small" type="button" onclick="document.querySelectorAll('input[name=published]').forEach(function(c){c.checked=false})">Снять все</button>
+  </div>
+  <div class="card scroll" style="padding:6px 10px">
+    <table class="list">
+      <thead><tr><th></th><th>Батч</th><th>Вопросов</th><th></th></tr></thead>
+      {% for b in batches %}
+      <tr>
+        <td><input type="checkbox" name="published" value="{{ b.source }}" {{ 'checked' if b.published }}></td>
+        <td><a href="/questions?source={{ b.source|urlencode }}">{{ b.source }}</a><br><span class="muted small">{{ b.topics|join(', ')|truncate(120) }}</span></td>
+        <td>{{ b.n }}</td>
+        <td><a class="small" href="/admin/delete?source={{ b.source|urlencode }}">стереть…</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">Вопросов нет.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Сохранить</button></div>
+</form>
+{% endblock %}

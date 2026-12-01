@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Стереть вопросы{% endblock %}
+{% block content %}
+<p class="small"><a href="/admin">← админ</a></p>
+<h1>Стереть вопросы</h1>
+<p class="muted">Вопросы удаляются насовсем: из файлов, из базы и вместе с историей ответов всех пользователей. Вернуть можно только повторным импортом.</p>
+{% if error %}<div class="banner bad">{{ error }}</div>{% endif %}
+{% if done is not none %}<div class="banner ok">Стёрто вопросов: {{ done|length }}.</div>{% endif %}
+
+{% if found %}
+  <div class="banner warn">Будет стёрто вопросов: <b>{{ found|length }}</b>, ответов на них: <b>{{ n_reviews }}</b>.{% if missing %} Не найдены: {{ missing|join(', ') }}.{% endif %}</div>
+  <div class="card scroll" style="padding:6px 10px">
+    <table class="list">
+      {% for x in found %}
+      <tr><td><a href="/q/{{ x.id }}">{{ x.q.question|replace('\n', ' ')|truncate(110) }}</a><br><span class="muted small">{{ x.id }} · {{ x.topic }} · {{ x.source }}</span></td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <form method="post" action="/admin/delete" class="actions">
+    <input type="hidden" name="ids" value="{{ ids }}">
+    <input type="hidden" name="confirm" value="1">
+    <button class="btn primary danger" type="submit">Стереть насовсем</button>
+    <a class="btn" href="/admin/delete">Отмена</a>
+  </form>
+{% else %}
+  {% if found is not none %}<div class="banner bad">Ни один id не найден.{% if missing %} {{ missing|join(', ') }}{% endif %}</div>{% endif %}
+  <form method="post" action="/admin/delete">
+    <label class="small muted">id вопросов: через пробел, запятую или с новой строки
+      <textarea name="ids" class="mono">{{ ids }}</textarea></label>
+    <div class="actions"><button class="btn primary" type="submit">Показать, что будет стёрто</button></div>
+  </form>
+{% endif %}
+{% endblock %}

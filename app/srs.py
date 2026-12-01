@@ -21,8 +21,8 @@ from .db import iso, utcnow
 SCORE = {1: 0.0, 2: 0.5, 3: 1.0, 4: 1.0}
 
 
-def get_scheduler(conn: sqlite3.Connection) -> Scheduler:
-    p = settings.srs_params(conn)
+def get_scheduler(conn: sqlite3.Connection, uid: int) -> Scheduler:
+    p = settings.srs_params(conn, uid)
     return Scheduler(
         desired_retention=p["retention"],
         learning_steps=(),
@@ -73,52 +73,58 @@ def review(scheduler: Scheduler, before: Card, rating: int, now: datetime) -> Ca
     return card
 
 
-def apply_review(conn: sqlite3.Connection, qid: str, rating: int, now: datetime) -> datetime:
+def apply_review(conn: sqlite3.Connection, uid: int, qid: str, rating: int, now: datetime) -> datetime:
     """Записывает повторение в карточку (создаёт её при первом разе). Возвращает новую дату due."""
-    row = conn.execute("SELECT fsrs, reps, lapses FROM cards WHERE question_id=?", (qid,)).fetchone()
-    card = review(get_scheduler(conn), Card.from_json(row["fsrs"]) if row else Card(), rating, now)
+    row = conn.execute("SELECT fsrs, reps, lapses FROM cards WHERE user_id=? AND question_id=?", (uid, qid)).fetchone()
+    card = review(get_scheduler(conn, uid), Card.from_json(row["fsrs"]) if row else Card(), rating, now)
     if row is None:
         conn.execute(
-            "INSERT INTO cards(question_id, fsrs, due, reps, lapses, created_at, last_review) VALUES(?,?,?,?,?,?,?)",
-            (qid, card.to_json(), iso(card.due), 1, 0, iso(now), iso(now)),
+            "INSERT INTO cards(user_id, question_id, fsrs, due, reps, lapses, created_at, last_review)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (uid, qid, card.to_json(), iso(card.due), 1, 0, iso(now), iso(now)),
         )
     else:
         lapses = row["lapses"] + (1 if rating == 1 else 0)
         conn.execute(
-            "UPDATE cards SET fsrs=?, due=?, reps=?, lapses=?, last_review=? WHERE question_id=?",
-            (card.to_json(), iso(card.due), row["reps"] + 1, lapses, iso(now), qid),
+            "UPDATE cards SET fsrs=?, due=?, reps=?, lapses=?, last_review=? WHERE user_id=? AND question_id=?",
+            (card.to_json(), iso(card.due), row["reps"] + 1, lapses, iso(now), uid, qid),
         )
     return card.due
 
 
-def preview_intervals(conn: sqlite3.Connection, qid: str, now: datetime) -> dict[int, str]:
+def preview_intervals(conn: sqlite3.Connection, uid: int, qid: str, now: datetime) -> dict[int, str]:
     """Через сколько вернётся вопрос при каждой из оценок (приблизительно: FSRS добавляет небольшой разброс)."""
-    row = conn.execute("SELECT fsrs FROM cards WHERE question_id=?", (qid,)).fetchone()
-    scheduler = get_scheduler(conn)
+    row = conn.execute("SELECT fsrs FROM cards WHERE user_id=? AND question_id=?", (uid, qid)).fetchone()
+    scheduler = get_scheduler(conn, uid)
     before = Card.from_json(row["fsrs"]) if row else Card()
     return {r: short_interval(review(scheduler, before, r, now).due - now) for r in (1, 2, 3, 4)}
 
 
-def clamp_existing_due(conn: sqlite3.Connection) -> int:
+def clamp_existing_due(conn: sqlite3.Connection, uid: int | None = None) -> int:
     """Подтягивает уже назначенные сроки под потолок текущего режима (идемпотентно, при старте).
 
     Если потолок увеличили, ничего не меняется: сроки сами вырастут при следующих повторениях.
+    uid=None — для всех пользователей, у каждого свой режим.
     """
-    cap = settings.srs_params(conn)["cap"]
-    limit = utcnow() + timedelta(days=cap)
-    rows = conn.execute("SELECT question_id, fsrs FROM cards WHERE due>?", (iso(limit),)).fetchall()
-    for r in rows:
-        card = Card.from_json(r["fsrs"])
-        card.due = limit
-        conn.execute(
-            "UPDATE cards SET due=?, fsrs=? WHERE question_id=?", (iso(limit), card.to_json(), r["question_id"])
-        )
-    return len(rows)
+    uids = [uid] if uid is not None else [r[0] for r in conn.execute("SELECT DISTINCT user_id FROM cards")]
+    n = 0
+    for u in uids:
+        limit = utcnow() + timedelta(days=settings.srs_params(conn, u)["cap"])
+        rows = conn.execute("SELECT question_id, fsrs FROM cards WHERE user_id=? AND due>?", (u, iso(limit))).fetchall()
+        for r in rows:
+            card = Card.from_json(r["fsrs"])
+            card.due = limit
+            conn.execute(
+                "UPDATE cards SET due=?, fsrs=? WHERE user_id=? AND question_id=?",
+                (iso(limit), card.to_json(), u, r["question_id"]),
+            )
+        n += len(rows)
+    return n
 
 
-def is_scheduled(conn: sqlite3.Connection, qid: str, now_iso: str) -> bool:
+def is_scheduled(conn: sqlite3.Connection, uid: int, qid: str, now_iso: str) -> bool:
     """Влияет ли этот ответ на расписание: только для новых и наступивших карточек."""
-    row = conn.execute("SELECT due FROM cards WHERE question_id=?", (qid,)).fetchone()
+    row = conn.execute("SELECT due FROM cards WHERE user_id=? AND question_id=?", (uid, qid)).fetchone()
     return row is None or row["due"] <= now_iso
 
 

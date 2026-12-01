@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Аккаунт{% endblock %}
+{% block content %}
+<h1>{{ me.login }}</h1>
+{% if saved %}<div class="banner ok">Пароль изменён. Остальные входы в аккаунт сброшены.</div>{% endif %}
+{% if error %}<div class="banner bad">{{ error }}</div>{% endif %}
+<h2>Сменить пароль</h2>
+<form method="post" action="/account/password" class="card" style="max-width:420px">
+  <label class="small muted">Текущий пароль<input type="password" name="current" autocomplete="current-password" required></label>
+  <label class="small muted" style="display:block;margin-top:10px">Новый пароль (от 8 символов)<input type="password" name="new" autocomplete="new-password" required></label>
+  <div class="actions"><button class="btn primary" type="submit">Сменить</button></div>
+</form>
+<form method="post" action="/logout"><button class="btn" type="submit">Выйти</button></form>
+{% endblock %}

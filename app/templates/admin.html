@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Админ{% endblock %}
+{% block content %}
+<h1>Админ</h1>
+<div class="actions">
+  <a class="btn" href="/admin/batches">Батчи и публикация</a>
+  <a class="btn" href="/admin/delete">Стереть вопросы</a>
+  <a class="btn" href="/admin/export.jsonl">Выгрузить ответы (JSONL)</a>
+</div>
+
+{% if temp %}
+<div class="banner warn">Новый временный пароль для <b>{{ temp_login }}</b>: <code>{{ temp }}</code>. Передай его пользователю, он сменит его в своём аккаунте. Больше он показан не будет.</div>
+{% endif %}
+
+<h2>Коды доступа</h2>
+<form method="post" action="/admin/invites" class="card">
+  <div class="match-row">
+    <label class="small muted">Код (пусто — случайный)<input type="text" name="code" autocapitalize="none"></label>
+    <label class="small muted">Регистраций<input type="number" name="max_uses" value="10" min="1"></label>
+    <label class="small muted">Действует, дней (0 — бессрочно)<input type="number" name="days" value="14" min="0"></label>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">Создать код</button></div>
+</form>
+{% if invites %}
+<div class="card scroll" style="padding:6px 10px">
+  <table class="list">
+    <thead><tr><th>Код</th><th>Использовано</th><th>До</th><th></th></tr></thead>
+    {% for i in invites %}
+    {% set alive = i.active and i.used < i.max_uses and (not i.expires_at or i.expires_at > now) %}
+    <tr>
+      <td><code>{{ i.code }}</code></td>
+      <td>{{ i.used }} / {{ i.max_uses }}</td>
+      <td class="small">{{ i.expires_at[:10] if i.expires_at else 'бессрочно' }}</td>
+      <td>{% if alive %}<form method="post" action="/admin/invites/{{ i.code|urlencode }}/off" class="inline"><button class="btn small danger" type="submit">Отключить</button></form>{% else %}<span class="muted small">не действует</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<h2>Пользователи</h2>
+<div class="card scroll" style="padding:6px 10px">
+  <table class="list">
+    <thead><tr><th>Логин</th><th>Ответов</th><th>Последний</th><th></th></tr></thead>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.login }}{% if u.is_admin %} <span class="pill">админ</span>{% endif %}{% if not u.active %} <span class="pill bad">отключён</span>{% endif %}<br><span class="muted small">с {{ u.created_at[:10] }}{% if u.invite_code %} · код {{ u.invite_code }}{% endif %}</span></td>
+      <td>{{ u.n }}</td>
+      <td class="small">{{ u.last[:10] if u.last else '–' }}</td>
+      <td>
+        {% if u.id != me.id %}
+        <form method="post" action="/admin/users/{{ u.id }}/active" class="inline">
+          <input type="hidden" name="active" value="{{ 0 if u.active else 1 }}">
+          <button class="btn small {{ 'danger' if u.active }}" type="submit">{{ 'Отключить' if u.active else 'Включить' }}</button>
+        </form>
+        <form method="post" action="/admin/users/{{ u.id }}/reset" class="inline" onsubmit="return confirm('Сбросить пароль {{ u.login }}?')">
+          <button class="btn small" type="submit">Сбросить пароль</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

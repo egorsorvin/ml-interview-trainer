@@ -5,7 +5,7 @@
 <p class="small"><a href="javascript:history.back()">← назад</a> · <span class="muted">{{ q.id }}</span></p>
 {{ meta(q) }}
 
-{% if q.flagged %}
+{% if q.flagged and me.is_admin %}
   <div class="banner bad">
     ⚑ Помечен как некорректный{% if q.flag_note %}: {{ q.flag_note }}{% endif %}. Из очередей исключён, вернётся после правки в YAML.
     <form method="post" action="/q/{{ q.id }}/unflag" class="inline">
@@ -45,7 +45,7 @@
   </div>
 {% endif %}
 
-{% if not q.flagged %}
+{% if not q.flagged and me.is_admin %}
 <details class="flag">
   <summary>⚑ Пометить как некорректный</summary>
   <form method="post" action="/q/{{ q.id }}/flag" style="margin-top:8px">

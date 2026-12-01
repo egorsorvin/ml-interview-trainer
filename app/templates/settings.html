@@ -30,6 +30,7 @@
   <div class="actions"><button class="btn primary" type="submit">Сохранить режим</button></div>
 </form>
 
+{% if me.is_admin %}
 <h2>Проверка ответов моделью</h2>
 {% if key_set %}
   <div class="banner ok">Ключ OpenRouter найден в .env.</div>
@@ -58,6 +59,7 @@
   </div>
   <pre id="llm-test-out" class="muted small" style="white-space:pre-wrap" hidden></pre>
 </form>
+{% endif %}
 
 <h2>Темы в ежедневной сессии</h2>
 <p class="muted">Отметь темы верхнего уровня, которые должны попадать в ежедневную подборку: и повторения, и новые вопросы.
@@ -83,6 +85,6 @@
 <p class="muted small">Лимит новых вопросов в день ({{ new_per_day }}) задаётся переменной <code>TRAINER_NEW_PER_DAY</code>.
 Тренировка по конкретной теме, «повторить» у темы, мини-собес и слабые места паузу не учитывают: это явный выбор.</p>
 {% else %}
-  <div class="banner">Пока нет вопросов, а значит и тем. <a href="/import">Импортировать</a></div>
+  <div class="banner">Пока нет вопросов, а значит и тем. {% if me.is_admin %}<a href="/import">Импортировать</a>{% endif %}</div>
 {% endif %}
 {% endblock %}

@@ -1,16 +1,8 @@
-import os
 import re
 import shutil
-import tempfile
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-_tmp = Path(tempfile.mkdtemp(prefix="trainer-test-"))
-os.environ["TRAINER_DATA"] = str(_tmp / "data")
-os.environ["TRAINER_QUESTIONS"] = str(_tmp / "questions")
-shutil.copytree(ROOT / "questions" / "demo", _tmp / "questions" / "demo")
 
 import pytest
+from conftest import ROOT, _tmp
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -208,16 +200,18 @@ def test_paste_import_and_flag(client):
     - {text: a}
     - {text: b}
 ```"""
+    inbox = _tmp / "questions" / "inbox"
+    before = set(inbox.glob("batch-*.yaml"))  # батчи других тестов
     r = client.post("/import", data={"text": batch})
     assert r.status_code == 200
     assert "новых <b>1</b>" in r.text and "paste-bad" in r.text
-    saved = list((_tmp / "questions" / "inbox").glob("batch-*.yaml"))
+    saved = list(set(inbox.glob("batch-*.yaml")) - before)
     assert len(saved) == 1 and "paste-001" in saved[0].read_text(encoding="utf-8")
 
     # повторная вставка того же батча ничего не дублирует
     r2 = client.post("/import", data={"text": batch})
     assert "без изменений <b>1</b>" in r2.text
-    assert len(list((_tmp / "questions" / "inbox").glob("batch-*.yaml"))) == 1
+    assert len(set(inbox.glob("batch-*.yaml")) - before) == 1
 
     # флаг убирает вопрос из выдачи; правка YAML — снимает
     client.post("/q/paste-001/flag", data={"note": "проверь знак"}, follow_redirects=False)
@@ -244,37 +238,37 @@ def test_srs_modes_cap_intervals_and_previews(client):
 
     qid = "demo-la-eig-001"
     with db() as conn:
-        p = settings.srs_params(conn)
+        p = settings.srs_params(conn, 1)
         assert p["mode"] == "normal" and p["cap"] == 14 and p["retention"] == 0.93
         # серия «Легко» упирается в потолок режима
         t = utcnow()
         for _ in range(8):
-            due = srs.apply_review(conn, qid, 4, t)
+            due = srs.apply_review(conn, 1, qid, 4, t)
             assert due - t <= timedelta(days=p["cap"], hours=1)
             t = due
         assert due - utcnow() > timedelta(days=10)  # а потолок 14 дней действительно достигается
 
         # интенсив: потолок 3 дня; уже назначенные сроки подтягиваются под него, повторный вызов ничего не меняет
-        settings.set_srs(conn, 0.95, 3)
-        assert settings.srs_params(conn)["mode"] == "intensive"
+        settings.set_srs(conn, 1, 0.95, 3)
+        assert settings.srs_params(conn, 1)["mode"] == "intensive"
         assert srs.clamp_existing_due(conn) >= 1
         row = conn.execute("SELECT due FROM cards WHERE question_id=?", (qid,)).fetchone()
         assert row["due"] <= iso(utcnow() + timedelta(days=3, minutes=1))
         assert srs.clamp_existing_due(conn) == 0
-        pv = srs.preview_intervals(conn, qid, utcnow())
+        pv = srs.preview_intervals(conn, 1, qid, utcnow())
         assert set(pv) == {1, 2, 3, 4} and all(v.endswith("дн.") for v in pv.values())
 
         # произвольные значения → custom, границы ограничиваются
-        settings.set_srs(conn, 0.5, 9999)
-        cur = settings.srs_params(conn)
+        settings.set_srs(conn, 1, 0.5, 9999)
+        cur = settings.srs_params(conn, 1)
         assert cur["mode"] == "custom" and cur["retention"] == 0.70 and cur["cap"] == 365
-        settings.set_srs(conn, 0.93, 14)  # вернуть режим по умолчанию
-        assert settings.srs_params(conn)["mode"] == "normal"
+        settings.set_srs(conn, 1, 0.93, 14)  # вернуть режим по умолчанию
+        assert settings.srs_params(conn, 1)["mode"] == "normal"
 
     r = client.post("/settings/srs", data={"retention": "0,90", "cap": "30"}, follow_redirects=False)
     assert r.status_code == 303 and "saved=srs" in r.headers["location"]
     with db() as conn:
-        assert settings.srs_params(conn)["mode"] == "support"
+        assert settings.srs_params(conn, 1)["mode"] == "support"
     assert "Поддержка" in client.get("/settings").text
     bad = client.post("/settings/srs", data={"retention": "abc", "cap": "x"}, follow_redirects=False)
     assert "srs_bad" in bad.headers["location"]
@@ -312,7 +306,7 @@ def test_paused_topics_are_excluded_from_daily(client):
     r = client.post("/settings", data={"enabled": sorted(known - {"zzz"})}, follow_redirects=False)
     assert r.status_code == 303
     with db() as conn:
-        assert settings.paused_topics(conn) == ["zzz"]
+        assert settings.paused_topics(conn, 1) == ["zzz"]
 
     ids = daily_ids()
     assert ids and not any(i.startswith("zz-") for i in ids)
@@ -325,7 +319,7 @@ def test_paused_topics_are_excluded_from_daily(client):
     # снимаем паузу
     client.post("/settings", data={"enabled": sorted(known)}, follow_redirects=False)
     with db() as conn:
-        assert settings.paused_topics(conn) == []
+        assert settings.paused_topics(conn, 1) == []
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -768,5 +762,5 @@ def test_previews_use_the_same_limits(client):
     from app.db import db, utcnow
 
     with db() as conn:
-        pv = srs.preview_intervals(conn, "never-answered-question", utcnow())
+        pv = srs.preview_intervals(conn, 1, "never-answered-question", utcnow())
     assert pv[1] == "1 дн." and pv[2] == "1 дн." and pv[4] == "4 дн."  # новая карточка: Легко не больше 4 дней
