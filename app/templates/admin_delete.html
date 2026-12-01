@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Стереть вопросы{% endblock %}
 {% block content %}
-<p class="small"><a href="/admin">← админ</a></p>
+{% include "_admin_tabs.html" %}
 <h1>Стереть вопросы</h1>
 <p class="muted">Вопросы удаляются насовсем: из файлов, из базы и вместе с историей ответов всех пользователей. Вернуть можно только повторным импортом.</p>
 {% if error %}<div class="banner bad">{{ error }}</div>{% endif %}

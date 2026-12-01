@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Батчи{% endblock %}
 {% block content %}
-<p class="small"><a href="/admin">← админ</a></p>
+{% include "_admin_tabs.html" %}
 <h1>Батчи и публикация</h1>
 <p class="muted">Обычные пользователи видят только отмеченные батчи. Ты видишь всё. Если вопрос из опубликованного батча исправить новым импортом, он переедет в новый батч и будет скрыт, пока его не опубликуешь.</p>
 {% if saved %}<div class="banner ok">Сохранено.</div>{% endif %}

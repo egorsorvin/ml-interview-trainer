@@ -107,6 +107,16 @@ CREATE TABLE IF NOT EXISTS invites(
     created_at TEXT NOT NULL
 );
 
+-- сообщения пользователей об ошибке в вопросе; вопрос при этом ни у кого не скрывается, решает админ
+CREATE TABLE IF NOT EXISTS reports(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    question_id TEXT NOT NULL,
+    note TEXT NOT NULL,
+    ts TEXT NOT NULL,
+    resolved INTEGER NOT NULL DEFAULT 0
+);
+
 -- батчи (файлы вопросов), которые видят обычные пользователи; админ видит всё
 CREATE TABLE IF NOT EXISTS published_sources(
     source TEXT PRIMARY KEY,

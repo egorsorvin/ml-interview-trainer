@@ -8,7 +8,8 @@ from datetime import date, timedelta
 from . import config, settings
 from .auth import User, visible_sql
 from .db import iso, local_day_start, utcnow
-from .planner import new_budget
+from .planner import daily_plan, open_daily_session
+from .topics import name as topic_name
 
 
 def _active(user: User) -> str:
@@ -73,7 +74,17 @@ def topics(conn: sqlite3.Connection, user: User) -> list[dict]:
     for r in rows:
         top = r["topic"].split("/")[0]
         g = groups.setdefault(
-            top, {"name": top, "total": 0, "learned": 0, "due": 0, "sum": 0.0, "n": 0, "children": []}
+            top,
+            {
+                "name": top,
+                "title": topic_name(top),
+                "total": 0,
+                "learned": 0,
+                "due": 0,
+                "sum": 0.0,
+                "n": 0,
+                "children": [],
+            },
         )
         a_avg, a_n = acc.get(r["topic"], (None, 0))
         g["total"] += r["total"]
@@ -86,6 +97,7 @@ def topics(conn: sqlite3.Connection, user: User) -> list[dict]:
             g["children"].append(
                 {
                     "name": r["topic"],
+                    "title": topic_name(r["topic"]),
                     "total": r["total"],
                     "learned": r["learned"],
                     "due": r["due"],
@@ -96,51 +108,45 @@ def topics(conn: sqlite3.Connection, user: User) -> list[dict]:
     out = []
     for g in groups.values():
         g["acc"] = round(100 * g["sum"] / g["n"]) if g["n"] else None
+        g["pct"] = round(100 * g["learned"] / g["total"]) if g["total"] else 0
+        for c in g["children"]:
+            c["pct"] = round(100 * c["learned"] / c["total"]) if c["total"] else 0
+        g["children"].sort(key=lambda c: c["title"])
         out.append(g)
+    out.sort(key=lambda g: -g["total"])
     return out
 
 
 def dashboard(conn: sqlite3.Connection, user: User) -> dict:
-    now = iso(utcnow())
     uid = user.id
     active = _active(user)
     total = conn.execute(f"SELECT COUNT(*) FROM questions q WHERE {active}").fetchone()[0]
     learned = conn.execute(
         f"SELECT COUNT(*) FROM cards c JOIN questions q ON q.id=c.question_id WHERE c.user_id=? AND {active}", (uid,)
     ).fetchone()[0]
-    # «к повторению» и «новых» считаем ровно по тем же правилам, что и ежедневная сессия (без тем на паузе)
     extra, extra_params = settings.exclude_sql(conn, uid)
     extra = f" AND {extra}" if extra else ""
-    due = conn.execute(
-        "SELECT COUNT(*) FROM cards c JOIN questions q ON q.id=c.question_id"
-        f" WHERE c.user_id=? AND {active} AND c.due<=?{extra}",
-        (uid, now, *extra_params),
-    ).fetchone()[0]
-    unlearned = conn.execute(
-        "SELECT COUNT(*) FROM questions q LEFT JOIN cards c ON c.question_id=q.id AND c.user_id=?"
-        f" WHERE {active} AND c.question_id IS NULL{extra}",
-        (uid, *extra_params),
-    ).fetchone()[0]
     today = conn.execute(
         "SELECT COUNT(*), COALESCE(AVG(score),0) FROM reviews WHERE user_id=? AND ts>=?", (uid, local_day_start())
     ).fetchone()
     weak = conn.execute(
         "WITH r AS (SELECT question_id, score, ROW_NUMBER() OVER (PARTITION BY question_id ORDER BY id DESC) rn"
         " FROM reviews WHERE user_id=?) SELECT COUNT(*) FROM (SELECT r.question_id FROM r"
-        f" JOIN questions q ON q.id=r.question_id WHERE r.rn<=5 AND {active} GROUP BY r.question_id"
+        f" JOIN questions q ON q.id=r.question_id WHERE r.rn<=5 AND {active}{extra} GROUP BY r.question_id"
         " HAVING AVG(r.score)<?)",
-        (uid, config.WEAK_THRESHOLD),
+        (uid, *extra_params, config.WEAK_THRESHOLD),
     ).fetchone()[0]
-    flagged = (
-        conn.execute("SELECT COUNT(*) FROM questions WHERE active=1 AND flagged=1").fetchone()[0]
-        if user.is_admin
-        else 0
-    )
+    attention = 0
+    if user.is_admin:
+        attention = (
+            conn.execute("SELECT COUNT(*) FROM questions WHERE active=1 AND flagged=1").fetchone()[0]
+            + conn.execute("SELECT COUNT(*) FROM reports WHERE resolved=0").fetchone()[0]
+        )
     return {
         "total": total,
         "learned": learned,
-        "due": due,
-        "new_available": min(new_budget(conn, uid), unlearned),
+        "plan": daily_plan(conn, user),
+        "open_session": open_daily_session(conn, uid),
         "paused": settings.paused_topics(conn, uid),
         "today_n": today[0],
         "today_acc": round(100 * today[1]) if today[0] else None,
@@ -148,6 +154,5 @@ def dashboard(conn: sqlite3.Connection, user: User) -> dict:
         "activity": _activity(conn, uid),
         "topics": topics(conn, user),
         "weak": weak,
-        "flagged": flagged,
-        "new_per_day": config.NEW_PER_DAY,
+        "attention": attention,
     }

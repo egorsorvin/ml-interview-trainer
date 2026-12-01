@@ -17,14 +17,12 @@
     <a class="brand" href="/">ML Тренажёр</a>
     {% if me %}
     <a href="/" class="{{ 'on' if request.url.path == '/' }}">Главная</a>
-    <a href="/questions" class="{{ 'on' if request.url.path.startswith('/questions') }}">Вопросы</a>
-    {% if me.is_admin %}
-    <a href="/import" class="{{ 'on' if request.url.path.startswith('/import') }}">Импорт</a>
-    <a href="/flagged" class="{{ 'on' if request.url.path.startswith('/flagged') }}">Флаги</a>
-    <a href="/admin" class="{{ 'on' if request.url.path.startswith('/admin') }}">Админ</a>
-    {% endif %}
+    <a href="/questions" class="{{ 'on' if request.url.path.startswith('/questions') or request.url.path.startswith('/q/') }}">Вопросы</a>
     <a href="/settings" class="{{ 'on' if request.url.path.startswith('/settings') }}">Настройки</a>
-    {% if AUTH() %}<a href="/account" class="{{ 'on' if request.url.path.startswith('/account') }}">{{ me.login }}</a>{% endif %}
+    {% if me.is_admin %}
+    <a href="/admin" class="{{ 'on' if request.url.path.startswith('/admin') or request.url.path.startswith('/import') or request.url.path.startswith('/flagged') }}">Админ</a>
+    {% endif %}
+    {% if AUTH() %}<a href="/account" class="nav-account {{ 'on' if request.url.path.startswith('/account') }}">{{ me.login }}</a>{% endif %}
     {% endif %}
   </nav>
   <main class="wrap">

@@ -65,7 +65,7 @@ def test_register_by_invite_code_and_limits():
     assert "не подошёл" in _register(c, "nope", "u-wrong").text
     assert "согласие" in _register(c, "team-a", "u-a", consent=False).text
     r = _register(c, "team-a", "u-a")
-    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert r.status_code == 303 and r.headers["location"] == "/welcome"
     assert c.get("/").status_code == 200
     # код на одну регистрацию исчерпан
     assert "не подошёл" in _register(_client(), "team-a", "u-a2").text
@@ -252,3 +252,36 @@ def test_migration_of_a_database_without_accounts(tmp_path, monkeypatch):
         assert [r[0] for r in conn.execute("SELECT key FROM settings")] == ["llm"]
     assert list(tmp_path.glob("trainer-before-accounts-*.db"))  # копия до миграции
     assert _tmp  # общая временная папка тестов не задета
+
+
+def test_welcome_and_error_reports():
+    admin = _client("boss", ADMIN_PW)
+    with db() as conn:
+        src = conn.execute("SELECT source FROM questions WHERE active=1 AND flagged=0 LIMIT 1").fetchone()[0]
+    admin.post("/admin/batches", data={"published": [src]})  # пользователю должно быть что выбрать
+    _invite(admin, "team-w")
+    u = _client()
+    assert _register(u, "team-w", "u-w").headers["location"] == "/welcome"
+    assert u.get("/", follow_redirects=False).headers["location"] == "/welcome"  # пока не настроил — на настройку
+    assert "Выбери хотя бы одну тему" in u.post("/welcome", data={"pace": "normal", "daily": "10"}).text
+    with db() as conn:
+        some = conn.execute("SELECT topic FROM questions WHERE source=?", (src,)).fetchone()[0].split("/")[0]
+    r = u.post("/welcome", data={"enabled": [some], "pace": "intensive", "daily": "10"}, follow_redirects=False)
+    assert r.headers["location"] == "/"
+    assert "из 10" in u.get("/").text
+    page = u.get("/settings").text
+    assert 'value="intensive" checked' in page and "Модель" not in page and "OpenRouter" not in page
+
+    # сообщение об ошибке: вопрос остаётся у всех, админ видит сообщение
+    with db() as conn:
+        qid = conn.execute("SELECT id FROM questions WHERE source=? AND active=1 LIMIT 1", (src,)).fetchone()[0]
+    r = u.post(f"/q/{qid}/report", data={"note": "в ответе опечатка", "next": f"/q/{qid}"}, follow_redirects=False)
+    assert r.headers["location"] == f"/q/{qid}?reported=1"
+    assert "сообщение отправлено" in u.get(r.headers["location"]).text
+    assert u.get(f"/q/{qid}").status_code == 200
+    assert "в ответе опечатка" in admin.get("/flagged").text
+    with db() as conn:
+        rid = conn.execute("SELECT id FROM reports WHERE question_id=?", (qid,)).fetchone()[0]
+        assert conn.execute("SELECT flagged FROM questions WHERE id=?", (qid,)).fetchone()[0] == 0
+    admin.post(f"/reports/{rid}/resolve")
+    assert "в ответе опечатка" not in admin.get("/flagged").text

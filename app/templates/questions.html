@@ -2,42 +2,65 @@
 {% block title %}Вопросы{% endblock %}
 {% block content %}
 <h1>Вопросы</h1>
-<form method="get" class="actions" style="align-items:stretch">
-  <input type="text" name="q" value="{{ q }}" placeholder="Поиск по тексту…" style="flex:2;min-width:180px">
-  <input type="text" name="topic" value="{{ topic }}" placeholder="Тема (linalg/eigen)" style="flex:1;min-width:140px">
+<form method="get" class="filters" id="qfilters">
+  <input type="search" name="q" value="{{ q }}" placeholder="Поиск по тексту вопроса" class="f-search">
+  <select name="topic" aria-label="Тема">
+    <option value="">Все темы</option>
+    {% for g in topic_tree %}
+      <optgroup label="{{ g.title }}">
+        <option value="{{ g.name }}" {{ 'selected' if topic == g.name }}>{{ g.title }}: все</option>
+        {% for c in g.children %}
+          <option value="{{ c.name }}" {{ 'selected' if topic == c.name }}>{{ c.title }}</option>
+        {% endfor %}
+      </optgroup>
+    {% endfor %}
+  </select>
+  <select name="kind" aria-label="Тип">
+    <option value="">Любой тип</option>
+    {% for k, label in TYPE_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if kind == k }}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="status" aria-label="Статус">
+    {% for k, label in [('', 'Любой статус'), ('new', 'Новые'), ('due', 'Пора повторить'), ('learned', 'Изучаю'), ('weak', 'Слабые')] %}
+      <option value="{{ k }}" {{ 'selected' if status == k }}>{{ label }}</option>
+    {% endfor %}
+  </select>
   {% if source %}<input type="hidden" name="source" value="{{ source }}">{% endif %}
   <button class="btn" type="submit">Найти</button>
 </form>
-<p class="muted small">{% if source %}Батч <code>{{ source }}</code> (<a href="/questions">все</a>) · {% endif %}Найдено: {{ total }}{% if pages > 1 %} · страница {{ page }} из {{ pages }}{% endif %}</p>
+<p class="muted small">{% if source %}Батч <code>{{ source }}</code> · <a href="/questions">все</a> · {% endif %}Найдено: {{ total }}</p>
 
-<div class="card scroll" style="padding:6px 10px">
-  <table class="list">
-    <thead><tr><th>Вопрос</th><th>Тип</th><th>Статус</th><th>Точность</th></tr></thead>
-    <tbody>
-    {% for x in items %}
-      <tr>
-        <td>
-          <a href="/q/{{ x.id }}">{{ x.title|replace('\n', ' ')|truncate(110) }}</a><br>
-          <span class="muted small">{{ x.id }} · {{ x.topic }}{% if x.flagged %} · <span class="pill bad">⚑ флаг</span>{% endif %}{% if me.is_admin and AUTH() and not x.published %} · <span class="pill">скрыт</span>{% endif %}</span>
-        </td>
-        <td>{{ TYPE_LABELS[x.type] }}</td>
-        <td class="small">
-          {% if not x.reps %}<span class="pill">новый</span>
-          {% elif x.due <= now %}<span class="pill due">пора</span>
-          {% else %}<span class="muted">до {{ x.due[:10] }}</span>{% endif %}
-        </td>
-        <td>{% if x.acc is not none %}{{ x.acc }}%{% else %}–{% endif %}</td>
-      </tr>
-    {% else %}
-      <tr><td colspan="4" class="muted">Ничего не найдено.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+<div class="qlist">
+  {% for x in items %}
+    <a class="qitem" href="/q/{{ x.id }}">
+      <div class="md clamp">{{ x.title|md }}</div>
+      <div class="qmeta">
+        <span>{{ x.topic|topic_full }}</span>
+        <span>{{ TYPE_LABELS[x.type] }}</span>
+        {% if x.status == 'new' %}<span class="pill">новый</span>
+        {% elif x.status == 'due' %}<span class="pill due">пора</span>
+        {% else %}<span class="pill ok">до {{ x.due[8:10] }}.{{ x.due[5:7] }}</span>{% endif %}
+        {% if x.acc is not none %}<span class="pill {{ 'ok' if x.acc >= 80 else ('bad' if x.acc < 60 else '') }}">{{ x.acc }}%</span>{% endif %}
+        {% if me.is_admin and x.flagged %}<span class="pill bad">⚑ флаг</span>{% endif %}
+        {% if me.is_admin and AUTH() and not x.published %}<span class="pill">скрыт</span>{% endif %}
+      </div>
+    </a>
+  {% else %}
+    <p class="muted">Ничего не найдено.</p>
+  {% endfor %}
 </div>
+
 {% if pages > 1 %}
-<div class="actions">
-  {% if page > 1 %}<a class="btn small" href="?q={{ q|urlencode }}&topic={{ topic|urlencode }}&source={{ source|urlencode }}&page={{ page - 1 }}">← назад</a>{% endif %}
-  {% if page < pages %}<a class="btn small" href="?q={{ q|urlencode }}&topic={{ topic|urlencode }}&source={{ source|urlencode }}&page={{ page + 1 }}">дальше →</a>{% endif %}
+{% set base = '?q=' ~ (q|urlencode) ~ '&topic=' ~ (topic|urlencode) ~ '&kind=' ~ kind ~ '&status=' ~ status ~ '&source=' ~ (source|urlencode) %}
+<div class="pager">
+  {% if page > 1 %}<a class="btn small" href="{{ base }}&page={{ page - 1 }}">← назад</a>{% else %}<span></span>{% endif %}
+  <span class="muted small">{{ page }} из {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="{{ base }}&page={{ page + 1 }}">дальше →</a>{% else %}<span></span>{% endif %}
 </div>
 {% endif %}
+<script>
+  // фильтры применяются сразу при выборе
+  document.querySelectorAll('#qfilters select').forEach(function (s) {
+    s.addEventListener('change', function () { s.form.submit(); });
+  });
+</script>
 {% endblock %}

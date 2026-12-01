@@ -18,10 +18,12 @@ def client():
 
 
 def test_demo_file_is_valid():
-    res = parse_text((ROOT / "questions" / "demo" / "demo.yaml").read_text(encoding="utf-8"), "demo")
+    res = parse_text((ROOT / "tests" / "fixtures" / "demo" / "demo.yaml").read_text(encoding="utf-8"), "demo")
     assert not res.errors, res.errors
     assert {q.type for q in res.questions} == {"mcq", "multi", "card", "open", "code"}
-    new = parse_text((ROOT / "questions" / "demo" / "demo_new_types.yaml").read_text(encoding="utf-8"), "demo2")
+    new = parse_text(
+        (ROOT / "tests" / "fixtures" / "demo" / "demo_new_types.yaml").read_text(encoding="utf-8"), "demo2"
+    )
     assert not new.errors, new.errors
     assert {q.type for q in new.questions} == {"match", "order"}
 
@@ -126,7 +128,7 @@ def test_math_render():
 
 def test_full_flow(client):
     r = client.get("/")
-    assert r.status_code == 200 and "к повторению" in r.text
+    assert r.status_code == 200 and "Сделано" in r.text
 
     r = client.get("/start?mode=daily", follow_redirects=False)
     assert r.status_code == 303
@@ -275,14 +277,18 @@ def test_srs_modes_cap_intervals_and_previews(client):
         settings.set_srs(conn, 1, 0.93, 14)  # вернуть режим по умолчанию
         assert settings.srs_params(conn, 1)["mode"] == "normal"
 
-    r = client.post("/settings/srs", data={"retention": "0,90", "cap": "30"}, follow_redirects=False)
-    assert r.status_code == 303 and "saved=srs" in r.headers["location"]
+    # одна форма настроек: темы, темп, норма в день
+    with db() as conn:
+        known = sorted({r[0].split("/")[0] for r in conn.execute("SELECT topic FROM questions WHERE active=1")})
+    r = client.post("/settings", data={"enabled": known, "pace": "support", "daily": "30"}, follow_redirects=False)
+    assert r.status_code == 303 and "saved=1" in r.headers["location"]
     with db() as conn:
         assert settings.srs_params(conn, 1)["mode"] == "support"
-    assert "Поддержка" in client.get("/settings").text
-    bad = client.post("/settings/srs", data={"retention": "abc", "cap": "x"}, follow_redirects=False)
-    assert "srs_bad" in bad.headers["location"]
-    client.post("/settings/srs", data={"retention": "0.93", "cap": "14"})
+        assert settings.daily_n(conn, 1) == 30
+    page = client.get("/settings").text
+    assert 'value="support" checked' in page and 'value="30" checked' in page
+    assert "Выбери хотя бы одну тему" in client.post("/settings", data={"pace": "normal"}).text
+    client.post("/settings", data={"enabled": known, "pace": "normal", "daily": "20"})
 
 
 def test_paused_topics_are_excluded_from_daily(client):
@@ -298,6 +304,8 @@ def test_paused_topics_are_excluded_from_daily(client):
         "- {id: yy-002, topic: yyy/a, type: card, question: q, answer: a}\n"
     )
     assert "новых <b>4</b>" in client.post("/import", data={"text": batch}).text
+    with db() as conn:
+        settings.set_daily_n(conn, 1, 200)  # норма с запасом: все новые вопросы помещаются в подборку
 
     def daily_ids():
         r = client.get("/start?mode=daily", follow_redirects=False)
@@ -320,16 +328,17 @@ def test_paused_topics_are_excluded_from_daily(client):
 
     ids = daily_ids()
     assert ids and not any(i.startswith("zz-") for i in ids)
-    assert "zzz" in client.get("/").text and "На паузе" in client.get("/").text
+    assert "zzz" in client.get("/").text and "не выбрана" in client.get("/").text
 
     # явный выбор темы паузу обходит
-    r = client.get("/start?mode=daily&topic=zzz", follow_redirects=False)
+    r = client.get("/start?mode=topic&topic=zzz", follow_redirects=False)
     assert "empty" not in r.headers["location"]
 
     # снимаем паузу
     client.post("/settings", data={"enabled": sorted(known)}, follow_redirects=False)
     with db() as conn:
         assert settings.paused_topics(conn, 1) == []
+        settings.set_daily_n(conn, 1, 20)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -560,7 +569,7 @@ def test_llm_voice_check_and_override(client, monkeypatch):
     with db() as conn:
         spent = llm.month_spend(conn)
     assert abs(spent - (0.0018 + 0.0004 * 2)) < 1e-9
-    assert "$0.0026" in client.get("/settings").text
+    assert "$0.0026" in client.get("/admin/llm").text
 
 
 def test_llm_budget_limit_and_manual_fallback(client, monkeypatch):
@@ -667,12 +676,12 @@ def test_settings_connection_test_and_glossary(client, monkeypatch):
 
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     assert "OPENROUTER_API_KEY" in client.post("/settings/llm/test").json()["error"]
-    assert "Ключ не задан" in client.get("/settings").text
+    assert "Ключ не задан" in client.get("/admin/llm").text
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     out = client.post("/settings/llm/test").json()
     assert out["stt"]["ok"] and out["grader"]["ok"] and out["grader"]["reply"] == "ok"
-    assert "Ключ OpenRouter найден" in client.get("/settings").text
+    assert "Ключ OpenRouter найден" in client.get("/admin/llm").text
 
     # словарь терминов: латинские термины без формул, самые частые первыми
     llm.reset_glossary_cache()
@@ -773,3 +782,32 @@ def test_previews_use_the_same_limits(client):
     with db() as conn:
         pv = srs.preview_intervals(conn, 1, "never-answered-question", utcnow())
     assert pv[1] == "1 дн." and pv[2] == "1 дн." and pv[4] == "4 дн."  # новая карточка: Легко не больше 4 дней
+
+
+def test_daily_quota_keeps_some_new_questions():
+    from app.planner import split_quota
+
+    assert split_quota(20, 0, 59, 300, 0) == (18, 2)  # большой долг: новых 10%
+    assert split_quota(20, 0, 30, 300, 0) == (15, 5)  # обычно: четверть новых
+    assert split_quota(20, 0, 3, 300, 0) == (3, 17)  # повторений мало: новые занимают свободные места
+    assert split_quota(20, 0, 3, 4, 0) == (3, 4)  # новых меньше, чем мест
+    assert split_quota(20, 12, 30, 300, 5) == (8, 0)  # новые на сегодня уже взяты
+    assert split_quota(20, 20, 30, 300, 5) == (0, 0)  # норма выполнена
+    assert sum(split_quota(10, 0, 100, 100, 0)) == 10
+
+
+def test_interview_is_tests_then_oral(client):
+    import json
+
+    from app.db import db
+
+    sid = int(
+        re.search(r"/s/(\d+)", client.get("/start?mode=interview", follow_redirects=False).headers["location"]).group(1)
+    )
+    with db() as conn:
+        items = [i[0] for i in json.loads(conn.execute("SELECT items FROM sessions WHERE id=?", (sid,)).fetchone()[0])]
+        types = [conn.execute("SELECT type FROM questions WHERE id=?", (i,)).fetchone()[0] for i in items]
+    oral_from = next((k for k, t in enumerate(types) if t in ("open", "card")), len(types))
+    assert all(t in ("mcq", "multi", "match", "order") for t in types[:oral_from])
+    assert all(t in ("open", "card") for t in types[oral_from:])
+    assert 0 < oral_from <= 5 and len(types) - oral_from <= 5

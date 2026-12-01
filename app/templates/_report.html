@@ -1,0 +1,24 @@
+{# Админ ставит флаг (вопрос уходит из очередей у всех), пользователь сообщает об ошибке. Нужен report_next. #}
+{% if request.query_params.get('reported') %}
+  <div class="banner ok">Спасибо, сообщение отправлено.</div>
+{% elif me.is_admin %}
+  {% if not q.flagged %}
+  <details class="flag">
+    <summary>⚑ Пометить как некорректный</summary>
+    <form method="post" action="/q/{{ q.id }}/flag" style="margin-top:8px">
+      <input type="hidden" name="next" value="{{ report_next }}">
+      <input type="text" name="note" placeholder="Что не так">
+      <div class="actions"><button class="btn small danger" type="submit">Пометить и убрать из очередей</button></div>
+    </form>
+  </details>
+  {% endif %}
+{% else %}
+  <details class="flag">
+    <summary>Нашёл ошибку в вопросе?</summary>
+    <form method="post" action="/q/{{ q.id }}/report" style="margin-top:8px">
+      <input type="hidden" name="next" value="{{ report_next }}">
+      <input type="text" name="note" placeholder="Что не так" required>
+      <div class="actions"><button class="btn small" type="submit">Отправить</button></div>
+    </form>
+  </details>
+{% endif %}

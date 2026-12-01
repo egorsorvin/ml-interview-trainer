@@ -1,0 +1,32 @@
+{# Форма предпочтений: темы, норма в день, темп. Используется на первой настройке и в настройках. #}
+{% macro prefs_fields(topics, paused, daily, daily_choices, pace, presets, first=False) %}
+<h2>{{ 'Какие темы будешь решать?' if first else 'Темы' }}</h2>
+<div class="choices">
+  {% for g in topics %}
+    <label class="choice">
+      <input type="checkbox" name="enabled" value="{{ g.name }}" {{ 'checked' if g.name not in paused }}>
+      <span>{{ g.title }}</span>
+    </label>
+  {% endfor %}
+</div>
+
+<h2>{{ 'Когда собеседование?' if first else 'Темп повторений' }}</h2>
+<div class="choices">
+  {% for key, p in presets.items() %}
+    <label class="choice">
+      <input type="radio" name="pace" value="{{ key }}" {{ 'checked' if pace == key or (pace not in presets and key == 'normal') }}>
+      <span>{{ p.when if first else p.label }}</span>
+    </label>
+  {% endfor %}
+</div>
+
+<h2>Вопросов в день</h2>
+<div class="seg">
+  {% for n in daily_choices %}
+    <label><input type="radio" name="daily" value="{{ n }}" {{ 'checked' if daily == n }}><span>{{ n }}</span></label>
+  {% endfor %}
+  {% if daily not in daily_choices %}
+    <label><input type="radio" name="daily" value="{{ daily }}" checked><span>{{ daily }}</span></label>
+  {% endif %}
+</div>
+{% endmacro %}

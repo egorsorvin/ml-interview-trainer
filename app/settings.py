@@ -17,6 +17,8 @@ from . import config
 KEY_PAUSED = "paused_topics"
 KEY_SRS = "srs"
 KEY_LLM = "llm"
+KEY_DAILY = "daily_n"
+KEY_ONBOARDED = "onboarded"
 
 
 def get(conn: sqlite3.Connection, key: str, default: Any = None) -> Any:
@@ -117,3 +119,28 @@ def set_llm_cfg(conn: sqlite3.Connection, **kw: Any) -> dict:
         cur["deny_collection"] = bool(kw["deny_collection"])
     put(conn, KEY_LLM, cur)
     return cur
+
+
+# ---------- вопросов в день и первая настройка ----------
+
+
+def daily_n(conn: sqlite3.Connection, uid: int) -> int:
+    return int(get_user(conn, uid, KEY_DAILY, config.DEFAULT_DAILY))
+
+
+def set_daily_n(conn: sqlite3.Connection, uid: int, n: int) -> None:
+    put_user(conn, uid, KEY_DAILY, int(min(max(n, 5), 200)))
+
+
+def set_srs_mode(conn: sqlite3.Connection, uid: int, mode: str) -> None:
+    p = config.SRS_PRESETS.get(mode)
+    if p:
+        set_srs(conn, uid, p["retention"], p["cap"])
+
+
+def onboarded(conn: sqlite3.Connection, uid: int) -> bool:
+    return bool(get_user(conn, uid, KEY_ONBOARDED, False))
+
+
+def set_onboarded(conn: sqlite3.Connection, uid: int) -> None:
+    put_user(conn, uid, KEY_ONBOARDED, True)

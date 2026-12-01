@@ -1,12 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Админ{% endblock %}
 {% block content %}
+{% include "_admin_tabs.html" %}
 <h1>Админ</h1>
-<div class="actions">
-  <a class="btn" href="/admin/batches">Батчи и публикация</a>
-  <a class="btn" href="/admin/delete">Стереть вопросы</a>
-  <a class="btn" href="/admin/export.jsonl">Выгрузить ответы (JSONL)</a>
-</div>
+<p class="small"><a href="/admin/export.jsonl">Выгрузить ответы на открытые вопросы (JSONL)</a></p>
 
 {% if temp %}
 <div class="banner warn">Новый временный пароль для <b>{{ temp_login }}</b>: <code>{{ temp }}</code>. Передай его пользователю, он сменит его в своём аккаунте. Больше он показан не будет.</div>

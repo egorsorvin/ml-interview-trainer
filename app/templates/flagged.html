@@ -1,8 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Флаги{% endblock %}
+{% block title %}Ошибки в вопросах{% endblock %}
 {% block content %}
-<h1>Некорректные вопросы</h1>
-<p class="muted">Вопросы, которые ты пометил при разборе. Из очередей они исключены. Скопируй список в чат-автор, поправь YAML с тем же <code>id</code>, и флаг снимется сам при импорте.</p>
+{% include "_admin_tabs.html" %}
+<h1>Ошибки в вопросах</h1>
+
+<h2>Сообщения пользователей</h2>
+{% if reports %}
+  {% for r in reports %}
+    <div class="card">
+      <div class="small muted">{{ r.question_id }} · {{ r.login or '?' }} · {{ r.ts[:10] }}</div>
+      <div class="md clamp" style="margin:.4rem 0">{{ r.q.question|md }}</div>
+      <div class="banner warn" style="margin:.6rem 0">{{ r.note }}</div>
+      <div class="actions" style="margin-bottom:0">
+        <a class="btn small" href="/q/{{ r.question_id }}">Открыть</a>
+        <form method="post" action="/q/{{ r.question_id }}/flag" class="inline">
+          <input type="hidden" name="note" value="{{ r.note }}"><input type="hidden" name="next" value="/flagged">
+          <button class="btn small danger" type="submit">Пометить флагом</button>
+        </form>
+        <form method="post" action="/reports/{{ r.id }}/resolve" class="inline"><button class="btn small" type="submit">Закрыть</button></form>
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <p class="muted">Новых сообщений нет.</p>
+{% endif %}
+
+<h2>Флаги</h2>
+<p class="muted small">Помеченные вопросы исключены из очередей у всех. Скопируй список в чат-автор, поправь YAML с тем же <code>id</code>, и флаг снимется при импорте.</p>
 
 {% if items %}
   <textarea id="fixlist" hidden>Вот вопросы, в которых я нашёл проблему. Исправь каждый и пришли исправленные версии в том же YAML-формате, с теми же id.
@@ -26,6 +50,6 @@
     </div>
   {% endfor %}
 {% else %}
-  <div class="banner ok">Флагов нет.</div>
+  <p class="muted">Флагов нет.</p>
 {% endif %}
 {% endblock %}

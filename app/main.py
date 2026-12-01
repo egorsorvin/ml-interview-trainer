@@ -4,7 +4,7 @@ import json
 import random
 import secrets
 import sqlite3
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from urllib.parse import quote
 
@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, config, importer, llm, settings, srs, stats
+from . import auth, config, importer, llm, settings, srs, stats, topics
 from .auth import User
 from .db import db, get_db, init_db, iso, tx, utcnow
 from .planner import MODES, create_session
@@ -58,9 +58,11 @@ RATING_LABELS = {1: "Не вспомнил", 2: "Трудно", 3: "Хорошо
 templates.env.globals["TYPE_LABELS"] = TYPE_LABELS
 templates.env.globals["RATING_LABELS"] = RATING_LABELS
 templates.env.globals["AUTH"] = lambda: config.AUTH
+templates.env.filters["topic_name"] = topics.name
+templates.env.filters["topic_full"] = topics.full_name
 
 PUBLIC_PATHS = {"/login", "/register", "/favicon.ico"}
-PAGE_SIZE = 100
+PAGE_SIZE = 50
 
 
 def render(request: Request, name: str, **ctx):
@@ -188,7 +190,7 @@ async def register_post(request: Request, conn: sqlite3.Connection = Depends(get
     if not ok:
         auth.note_failure(key)
         return fail("Код доступа не подошёл: неверный, истёк или закончились регистрации.")
-    return _login_response(conn, uid, "/")
+    return _login_response(conn, uid, "/welcome")
 
 
 @app.post("/logout")
@@ -251,7 +253,63 @@ def load_session(conn: sqlite3.Connection, sid: int, user: User) -> sqlite3.Row:
 def index(
     request: Request, empty: int = 0, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
 ):
+    if config.AUTH and not user.is_admin and not settings.onboarded(conn, user.id):
+        return redirect("/welcome")
     return render(request, "index.html", d=stats.dashboard(conn, user), empty=bool(empty), sync=last_sync)
+
+
+# ---------- первая настройка и настройки ----------
+
+
+def _prefs_ctx(conn: sqlite3.Connection, user: User) -> dict:
+    return {
+        "topics": stats.topics(conn, user),
+        "paused": set(settings.paused_topics(conn, user.id)),
+        "daily": settings.daily_n(conn, user.id),
+        "daily_choices": config.DAILY_CHOICES,
+        "pace": settings.srs_params(conn, user.id)["mode"],
+        "presets": config.SRS_PRESETS,
+    }
+
+
+async def _save_prefs(request: Request, conn: sqlite3.Connection, user: User) -> str | None:
+    """Темы, норма в день и темп из одной формы. Возвращает текст ошибки или None."""
+    form = await request.form()
+    enabled = {str(x) for x in form.getlist("enabled")}
+    known = {g["name"] for g in stats.topics(conn, user)}
+    if known and not enabled & known:
+        return "Выбери хотя бы одну тему."
+    old = set(settings.paused_topics(conn, user.id))
+    # на паузе: все известные темы без галочки + ранее отключённые, которых сейчас нет в базе (чтобы пауза не терялась)
+    settings.set_paused_topics(conn, user.id, (known - enabled) | (old - known))
+    if form.get("daily"):
+        with suppress(ValueError):
+            settings.set_daily_n(conn, user.id, int(form.get("daily")))
+    pace = str(form.get("pace") or "")
+    if pace in config.SRS_PRESETS:
+        settings.set_srs_mode(conn, user.id, pace)
+        srs.clamp_existing_due(conn, user.id)
+    return None
+
+
+@app.get("/welcome")
+def welcome_page(request: Request, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)):
+    ctx = _prefs_ctx(conn, user)
+    if not settings.onboarded(conn, user.id):
+        ctx["paused"] = {g["name"] for g in ctx["topics"]}  # при первой настройке темы выбирает сам человек
+        ctx["fresh"] = True
+    return render(request, "welcome.html", error="", **ctx)
+
+
+@app.post("/welcome")
+async def welcome_save(
+    request: Request, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
+):
+    err = await _save_prefs(request, conn, user)
+    if err:
+        return render(request, "welcome.html", error=err, **_prefs_ctx(conn, user))
+    settings.set_onboarded(conn, user.id)
+    return redirect("/")
 
 
 @app.get("/start")
@@ -555,57 +613,74 @@ def questions_page(
     request: Request,
     q: str = "",
     topic: str = "",
+    kind: str = "",
+    status: str = "",
     source: str = "",
     page: int = 1,
     user: User = Depends(current_user),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     where, params = ["x.active=1", auth.visible_sql(user, "x")], []
-    if q:
-        where.append("x.data LIKE ?")
-        params.append(f"%{q}%")
     if topic:
         where.append("(x.topic=? OR substr(x.topic,1,?)=?)")
         params += [topic, len(topic) + 1, topic + "/"]
     if source:
         where.append("x.source=?")
         params.append(source)
-    cond = " AND ".join(where)
-    total = conn.execute(f"SELECT COUNT(*) FROM questions x WHERE {cond}", params).fetchone()[0]
-    pages = max(1, -(-total // PAGE_SIZE))
-    page = min(max(1, page), pages)
+    if kind in TYPE_LABELS:
+        where.append("x.type=?")
+        params.append(kind)
     rows = conn.execute(
-        "SELECT x.id, x.topic, x.type, x.difficulty, x.flagged, x.data, c.due, c.reps,"
+        "SELECT x.id, x.topic, x.type, x.flagged, x.data, c.due, c.reps,"
         " (SELECT AVG(score) FROM reviews r WHERE r.question_id=x.id AND r.user_id=?) acc,"
         " p.source IS NOT NULL published"
         " FROM questions x LEFT JOIN cards c ON c.question_id=x.id AND c.user_id=?"
         " LEFT JOIN published_sources p ON p.source=x.source"
-        f" WHERE {cond} ORDER BY x.topic, x.id LIMIT ? OFFSET ?",
-        [user.id, user.id, *params, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+        f" WHERE {' AND '.join(where)}",
+        [user.id, user.id, *params],
     ).fetchall()
-    items = [
-        {
-            "id": r["id"],
-            "topic": r["topic"],
-            "type": r["type"],
-            "difficulty": r["difficulty"],
-            "flagged": r["flagged"],
-            "published": bool(r["published"]),
-            "reps": r["reps"] or 0,
-            "due": r["due"],
-            "acc": None if r["acc"] is None else round(100 * r["acc"]),
-            "title": json.loads(r["data"])["question"],
-        }
-        for r in rows
-    ]
+    now = iso(utcnow())
+    needle = q.strip().casefold()
+    items = []
+    for r in rows:
+        data = json.loads(r["data"])
+        # поиск по тексту вопроса и тегам, без учёта регистра (в SQLite LIKE не понимает регистр кириллицы)
+        if needle and needle not in (data["question"] + " " + " ".join(data.get("tags") or [])).casefold():
+            continue
+        reps = r["reps"] or 0
+        acc = None if r["acc"] is None else round(100 * r["acc"])
+        st = "new" if not reps else ("due" if r["due"] <= now else "learned")
+        if status == "weak" and not (acc is not None and acc < 100 * config.WEAK_THRESHOLD):
+            continue
+        if status in ("new", "due", "learned") and st != status:
+            continue
+        items.append(
+            {
+                "id": r["id"],
+                "topic": r["topic"],
+                "type": r["type"],
+                "flagged": r["flagged"],
+                "published": bool(r["published"]),
+                "status": st,
+                "due": r["due"],
+                "acc": acc,
+                "title": data["question"],
+            }
+        )
+    items.sort(key=lambda x: (topics.full_name(x["topic"]), x["id"]))
+    total = len(items)
+    pages = max(1, -(-total // PAGE_SIZE))
+    page = min(max(1, page), pages)
     return render(
         request,
         "questions.html",
-        items=items,
+        items=items[(page - 1) * PAGE_SIZE : page * PAGE_SIZE],
         q=q,
         topic=topic,
+        kind=kind,
+        status=status,
         source=source,
-        now=iso(utcnow()),
+        topic_tree=stats.topics(conn, user),
         page=page,
         pages=pages,
         total=total,
@@ -614,14 +689,40 @@ def questions_page(
 
 @app.get("/q/{qid}")
 def question_view(
-    request: Request, qid: str, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
+    request: Request,
+    qid: str,
+    reported: int = 0,
+    user: User = Depends(current_user),
+    conn: sqlite3.Connection = Depends(get_db),
 ):
     q = load_question(conn, qid, user)
     card = conn.execute("SELECT * FROM cards WHERE question_id=? AND user_id=?", (qid, user.id)).fetchone()
     history = conn.execute(
         "SELECT * FROM reviews WHERE question_id=? AND user_id=? ORDER BY id DESC LIMIT 15", (qid, user.id)
     ).fetchall()
-    return render(request, "question_view.html", q=q, card=card, history=history, now=iso(utcnow()))
+    return render(request, "question_view.html", q=q, card=card, history=history, now=iso(utcnow()), reported=reported)
+
+
+@app.post("/q/{qid}/report")
+async def report(
+    request: Request, qid: str, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
+):
+    """Пользователь сообщает об ошибке: вопрос ни у кого не скрывается, сообщение уходит админу."""
+    form = await request.form()
+    load_question(conn, qid, user)
+    note = str(form.get("note", "")).strip()[:2000]
+    if note:
+        conn.execute(
+            "INSERT INTO reports(user_id, question_id, note, ts) VALUES(?,?,?,?)", (user.id, qid, note, iso(utcnow()))
+        )
+    nxt = safe_next(str(form.get("next") or f"/q/{quote(qid)}"))
+    return redirect(nxt + ("&" if "?" in nxt else "?") + "reported=1")
+
+
+@app.post("/reports/{rid}/resolve")
+def resolve_report(rid: int, _: User = Depends(admin_user), conn: sqlite3.Connection = Depends(get_db)):
+    conn.execute("UPDATE reports SET resolved=1 WHERE id=?", (rid,))
+    return redirect("/flagged")
 
 
 @app.post("/q/{qid}/flag")
@@ -649,7 +750,15 @@ def flagged_page(request: Request, _: User = Depends(admin_user), conn: sqlite3.
         "SELECT id, topic, data, flag_note FROM questions WHERE flagged=1 AND active=1 ORDER BY topic, id"
     ).fetchall()
     items = [{"id": r["id"], "topic": r["topic"], "note": r["flag_note"], "q": json.loads(r["data"])} for r in rows]
-    return render(request, "flagged.html", items=items)
+    reports = [
+        {**dict(r), "q": json.loads(r["data"])}
+        for r in conn.execute(
+            "SELECT p.id, p.question_id, p.note, p.ts, u.login, q.data FROM reports p"
+            " JOIN questions q ON q.id=p.question_id LEFT JOIN users u ON u.id=p.user_id"
+            " WHERE p.resolved=0 ORDER BY p.id DESC"
+        )
+    ]
+    return render(request, "flagged.html", items=items, reports=reports)
 
 
 # ---------- импорт (админ) ----------
@@ -840,49 +949,34 @@ async def admin_delete_post(
 
 @app.get("/settings")
 def settings_page(
-    request: Request, saved: str = "", user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
+    request: Request, saved: int = 0, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
 ):
-    return render(
-        request,
-        "settings.html",
-        topics=stats.topics(conn, user),
-        paused=set(settings.paused_topics(conn, user.id)),
-        saved=saved,
-        new_per_day=config.NEW_PER_DAY,
-        srs=settings.srs_params(conn, user.id),
-        presets=config.SRS_PRESETS,
-        llm_cfg=settings.llm_cfg(conn),
-        key_set=llm.enabled(),
-        spend=llm.month_spend(conn),
-    )
+    return render(request, "settings.html", saved=bool(saved), error="", **_prefs_ctx(conn, user))
 
 
 @app.post("/settings")
 async def settings_save(
     request: Request, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
 ):
-    form = await request.form()
-    enabled = {str(x) for x in form.getlist("enabled")}
-    known = {g["name"] for g in stats.topics(conn, user)}
-    old = set(settings.paused_topics(conn, user.id))
-    # на паузе: все известные темы без галочки + ранее отключённые, которых сейчас нет в базе (чтобы пауза не терялась)
-    settings.set_paused_topics(conn, user.id, (known - enabled) | (old - known))
-    return redirect("/settings?saved=topics")
+    err = await _save_prefs(request, conn, user)
+    if err:
+        return render(request, "settings.html", saved=False, error=err, **_prefs_ctx(conn, user))
+    return redirect("/settings?saved=1")
 
 
-@app.post("/settings/srs")
-async def settings_srs(
-    request: Request, user: User = Depends(current_user), conn: sqlite3.Connection = Depends(get_db)
+@app.get("/admin/llm")
+def admin_llm_page(
+    request: Request, saved: int = 0, _: User = Depends(admin_user), conn: sqlite3.Connection = Depends(get_db)
 ):
-    form = await request.form()
-    try:
-        retention = float(str(form.get("retention", "")).replace(",", "."))
-        cap = int(form.get("cap", ""))
-    except ValueError:
-        return redirect("/settings?saved=srs_bad")
-    settings.set_srs(conn, user.id, retention, cap)
-    srs.clamp_existing_due(conn, user.id)
-    return redirect("/settings?saved=srs")
+    return render(
+        request,
+        "admin_llm.html",
+        saved=bool(saved),
+        llm_cfg=settings.llm_cfg(conn),
+        key_set=llm.enabled(),
+        spend=llm.month_spend(conn),
+        daily_limit=config.USER_DAILY_LLM_LIMIT,
+    )
 
 
 @app.post("/settings/llm")
@@ -899,7 +993,7 @@ async def settings_llm(request: Request, _: User = Depends(admin_user), conn: sq
         monthly_limit=limit,
         deny_collection=form.get("deny_collection") == "on",
     )
-    return redirect("/settings?saved=llm")
+    return redirect("/admin/llm?saved=1")
 
 
 @app.post("/settings/llm/test")

@@ -2,7 +2,7 @@
 {% from "_macros.html" import meta, reference, options_review, match_review, order_review %}
 {% block title %}{{ q.id }}{% endblock %}
 {% block content %}
-<p class="small"><a href="javascript:history.back()">← назад</a> · <span class="muted">{{ q.id }}</span></p>
+<p class="small"><a href="javascript:history.back()">← назад</a>{% if me.is_admin %} · <span class="muted">{{ q.id }}</span>{% endif %}</p>
 {{ meta(q) }}
 
 {% if q.flagged and me.is_admin %}
@@ -29,30 +29,22 @@
 
 <h2>Прогресс</h2>
 {% if card %}
-  <p class="small">Повторений: {{ card.reps }} · ошибок: {{ card.lapses }} · следующее:
-    <b>{{ card.due[:10] }}</b>{% if card.due <= now %} <span class="pill due">пора</span>{% endif %}</p>
+  <p class="small">Повторений: {{ card.reps }} · следующее:
+    {% if card.due <= now %}<span class="pill due">пора</span>{% else %}<b>{{ card.due[8:10] }}.{{ card.due[5:7] }}</b>{% endif %}</p>
 {% else %}
   <p class="muted small">Ещё не отвечал.</p>
 {% endif %}
 {% if history %}
   <div class="card scroll" style="padding:6px 10px">
     <table class="list">
-      <thead><tr><th>Когда (UTC)</th><th>Оценка</th><th>Время</th></tr></thead>
+      <thead><tr><th>Когда</th><th>Оценка</th><th>Время</th></tr></thead>
       {% for h in history %}
-        <tr><td>{{ h.ts[:16]|replace('T', ' ') }}</td><td>{{ RATING_LABELS[h.rating] }}</td><td>{{ (h.time_ms / 1000)|round|int if h.time_ms else '–' }} с</td></tr>
+        <tr><td>{{ h.ts[8:10] }}.{{ h.ts[5:7] }}</td><td>{{ RATING_LABELS[h.rating] }}</td><td>{{ (h.time_ms / 1000)|round|int if h.time_ms else '–' }} с</td></tr>
       {% endfor %}
     </table>
   </div>
 {% endif %}
 
-{% if not q.flagged and me.is_admin %}
-<details class="flag">
-  <summary>⚑ Пометить как некорректный</summary>
-  <form method="post" action="/q/{{ q.id }}/flag" style="margin-top:8px">
-    <input type="hidden" name="next" value="/q/{{ q.id }}">
-    <input type="text" name="note" placeholder="Что не так">
-    <div class="actions"><button class="btn small danger" type="submit">Пометить</button></div>
-  </form>
-</details>
-{% endif %}
+{% set report_next = '/q/' ~ q.id %}
+{% include "_report.html" %}
 {% endblock %}

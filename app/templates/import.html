@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Импорт вопросов{% endblock %}
 {% block content %}
+{% include "_admin_tabs.html" %}
 <h1>Импорт вопросов</h1>
-<p class="muted">Вставь YAML-батч из чата. Корректные вопросы сохранятся в <code>questions/inbox/</code>, а ошибки покажутся ниже, их можно скопировать обратно в чат.</p>
+<p class="muted">Вставь YAML-батч из чата. Корректные вопросы сохранятся в <code>questions/inbox/</code>, а ошибки покажутся ниже, их можно скопировать обратно в чат. Новый батч пользователи не увидят, пока ты не отметишь его в <a href="/admin/batches">«Батчах»</a>.</p>
 
 {% if report %}
   {% if source == 'paste' %}

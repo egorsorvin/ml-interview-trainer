@@ -53,14 +53,6 @@
   {% if not is_last %}<span class="muted small" style="align-self:center">осталось {{ left }} · Enter</span>{% endif %}
 </div>
 
-{% if me.is_admin %}
-<details class="flag">
-  <summary>⚑ Вопрос некорректен или ответ неверный?</summary>
-  <form method="post" action="/q/{{ q.id }}/flag" style="margin-top:8px">
-    <input type="hidden" name="next" value="/s/{{ s.id }}">
-    <input type="text" name="note" placeholder="Что не так (это уйдёт в список для исправления)">
-    <div class="actions"><button class="btn small danger" type="submit">Пометить и убрать из очереди</button></div>
-  </form>
-</details>
-{% endif %}
+{% set report_next = '/r/' ~ r.id %}
+{% include "_report.html" %}
 {% endblock %}
