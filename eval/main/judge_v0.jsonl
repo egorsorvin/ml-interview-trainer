@@ -1,0 +1,346 @@
+{"card_id": "dlo-choice-013#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "dlo-choice-013#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "dlo-choice-013#s3", "ok": true, "statuses": ["partial", "partial", "miss", "miss", "partial"]}
+{"card_id": "dlo-choice-013#s4", "ok": false, "error": "Не удалось связаться с OpenRouter: ConnectError"}
+{"card_id": "dlo-choice-013#s5", "ok": true, "statuses": ["miss", "miss", "miss", "hit", "partial"]}
+{"card_id": "dlo-choice-013#s6", "ok": true, "statuses": ["hit", "partial", "hit", "miss", "miss"]}
+{"card_id": "dlo-diag-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "dlo-diag-014#s2", "ok": true, "statuses": ["partial", "miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "dlo-diag-014#s3", "ok": true, "statuses": ["hit", "partial", "miss", "miss", "hit", "partial"]}
+{"card_id": "dlo-diag-014#s4", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "miss", "partial"]}
+{"card_id": "dlo-diag-014#s5", "ok": true, "statuses": ["miss", "miss", "hit", "miss", "miss", "hit"]}
+{"card_id": "dlo-diag-014#s6", "ok": true, "statuses": ["hit", "miss", "hit", "partial", "hit", "miss"]}
+{"card_id": "la-eigh-029#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "la-eigh-029#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "la-eigh-029#s3", "ok": true, "statuses": ["miss", "partial", "miss", "hit"]}
+{"card_id": "la-eigh-029#s4", "ok": true, "statuses": ["hit", "partial", "partial", "miss"]}
+{"card_id": "la-eigh-029#s5", "ok": true, "statuses": ["partial", "hit", "partial", "partial"]}
+{"card_id": "la-eigh-029#s6", "ok": true, "statuses": ["partial", "miss", "miss", "partial"]}
+{"card_id": "la-pca-009#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "la-pca-009#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "la-pca-009#s3", "ok": true, "statuses": ["hit", "partial", "hit", "miss"]}
+{"card_id": "la-pca-009#s4", "ok": true, "statuses": ["hit", "miss", "miss", "partial"]}
+{"card_id": "la-pca-009#s5", "ok": true, "statuses": ["partial", "hit", "hit", "partial"]}
+{"card_id": "la-pca-009#s6", "ok": true, "statuses": ["hit", "hit", "hit", "partial"]}
+{"card_id": "la-pca-012#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "la-pca-012#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "la-pca-012#s3", "ok": true, "statuses": ["partial", "miss", "partial", "miss"]}
+{"card_id": "la-pca-012#s4", "ok": true, "statuses": ["miss", "miss", "hit", "miss"]}
+{"card_id": "la-pca-012#s5", "ok": true, "statuses": ["partial", "hit", "hit", "partial"]}
+{"card_id": "la-pca-012#s6", "ok": true, "statuses": ["hit", "miss", "partial", "partial"]}
+{"card_id": "la-qr-022#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "la-qr-022#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "la-qr-022#s3", "ok": true, "statuses": ["miss", "partial", "hit", "hit"]}
+{"card_id": "la-qr-022#s4", "ok": true, "statuses": ["miss", "partial", "hit", "miss"]}
+{"card_id": "la-qr-022#s5", "ok": true, "statuses": ["hit", "miss", "partial", "partial"]}
+{"card_id": "la-qr-022#s6", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "la-transform-026#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "la-transform-026#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "la-transform-026#s3", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "la-transform-026#s4", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "la-transform-026#s5", "ok": true, "statuses": ["miss", "partial", "miss", "partial", "miss"]}
+{"card_id": "la-transform-026#s6", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mc-grad-020#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "mc-grad-020#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "mc-grad-020#s3", "ok": true, "statuses": ["hit", "partial", "miss", "partial"]}
+{"card_id": "mc-grad-020#s4", "ok": true, "statuses": ["hit", "partial", "hit", "miss"]}
+{"card_id": "mc-grad-020#s5", "ok": true, "statuses": ["hit", "miss", "hit", "partial"]}
+{"card_id": "mc-grad-020#s6", "ok": true, "statuses": ["partial", "miss", "hit", "miss"]}
+{"card_id": "mc-saddle-025#s1", "ok": false, "error": "Extra data: line 1 column 293 (char 292)"}
+{"card_id": "mc-saddle-025#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mc-saddle-025#s3", "ok": true, "statuses": ["partial", "partial", "miss", "miss", "hit"]}
+{"card_id": "mc-saddle-025#s4", "ok": true, "statuses": ["hit", "hit", "partial", "hit", "miss"]}
+{"card_id": "mc-saddle-025#s5", "ok": true, "statuses": ["hit", "hit", "miss", "miss", "partial"]}
+{"card_id": "mc-saddle-025#s6", "ok": true, "statuses": ["hit", "partial", "partial", "miss", "partial"]}
+{"card_id": "mc-taylor-028#s1", "ok": true, "statuses": ["hit", "hit", "hit", "partial", "hit"]}
+{"card_id": "mc-taylor-028#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mc-taylor-028#s3", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "partial"]}
+{"card_id": "mc-taylor-028#s4", "ok": true, "statuses": ["miss", "partial", "partial", "miss", "partial"]}
+{"card_id": "mc-taylor-028#s5", "ok": true, "statuses": ["partial", "partial", "hit", "hit", "partial"]}
+{"card_id": "mc-taylor-028#s6", "ok": true, "statuses": ["miss", "partial", "miss", "miss", "hit"]}
+{"card_id": "mc-vanish-013#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "mc-vanish-013#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "mc-vanish-013#s3", "ok": true, "statuses": ["hit", "hit", "hit", "partial"]}
+{"card_id": "mc-vanish-013#s4", "ok": true, "statuses": ["partial", "partial", "hit", "miss"]}
+{"card_id": "mc-vanish-013#s5", "ok": true, "statuses": ["hit", "hit", "hit", "miss"]}
+{"card_id": "mc-vanish-013#s6", "ok": true, "statuses": ["partial", "partial", "miss", "partial"]}
+{"card_id": "mlint-black-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlint-black-008#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlint-black-008#s3", "ok": true, "statuses": ["miss", "partial", "partial", "hit", "partial", "partial"]}
+{"card_id": "mlint-black-008#s4", "ok": true, "statuses": ["hit", "miss", "miss", "hit", "partial", "partial"]}
+{"card_id": "mlint-black-008#s5", "ok": true, "statuses": ["hit", "hit", "partial", "partial", "hit", "partial"]}
+{"card_id": "mlint-black-008#s6", "ok": true, "statuses": ["hit", "hit", "partial", "miss", "hit", "miss"]}
+{"card_id": "mlint-case-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlint-case-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlint-case-015#s3", "ok": true, "statuses": ["hit", "miss", "hit", "miss", "partial", "miss"]}
+{"card_id": "mlint-case-015#s4", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mlint-case-015#s5", "ok": true, "statuses": ["partial", "miss", "hit", "partial", "hit", "partial"]}
+{"card_id": "mlint-case-015#s6", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mlint-leak-011#s1", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mlint-leak-011#s2", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mlint-leak-011#s3", "ok": true, "statuses": ["hit", "hit", "partial", "miss", "miss", "hit"]}
+{"card_id": "mlint-leak-011#s4", "ok": true, "statuses": ["hit", "hit", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlint-leak-011#s5", "ok": true, "statuses": ["miss", "hit", "partial", "hit", "hit", "miss"]}
+{"card_id": "mlint-leak-011#s6", "ok": true, "statuses": ["hit", "partial", "partial", "miss", "hit", "partial"]}
+{"card_id": "mll-choose-007#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mll-choose-007#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mll-choose-007#s3", "ok": true, "statuses": ["hit", "partial", "miss", "miss", "partial"]}
+{"card_id": "mll-choose-007#s4", "ok": true, "statuses": ["partial", "hit", "miss", "hit", "hit"]}
+{"card_id": "mll-choose-007#s5", "ok": true, "statuses": ["hit", "partial", "partial", "hit", "partial"]}
+{"card_id": "mll-choose-007#s6", "ok": true, "statuses": ["hit", "hit", "miss", "hit", "partial"]}
+{"card_id": "mll-contr-011#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mll-contr-011#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mll-contr-011#s3", "ok": true, "statuses": ["hit", "miss", "partial", "partial", "miss"]}
+{"card_id": "mll-contr-011#s4", "ok": true, "statuses": ["miss", "partial", "miss", "partial", "hit"]}
+{"card_id": "mll-contr-011#s5", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "partial"]}
+{"card_id": "mll-contr-011#s6", "ok": true, "statuses": ["hit", "miss", "miss", "partial", "miss"]}
+{"card_id": "mll-mle-003#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "mll-mle-003#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "mll-mle-003#s3", "ok": true, "statuses": ["hit", "hit", "hit", "partial"]}
+{"card_id": "mll-mle-003#s4", "ok": true, "statuses": ["miss", "partial", "partial", "partial"]}
+{"card_id": "mll-mle-003#s5", "ok": true, "statuses": ["hit", "hit", "hit", "miss"]}
+{"card_id": "mll-mle-003#s6", "ok": true, "statuses": ["hit", "partial", "miss", "partial"]}
+{"card_id": "mllin-coef-005#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mllin-coef-005#s2", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mllin-coef-005#s3", "ok": true, "statuses": ["miss", "partial", "hit", "partial", "miss"]}
+{"card_id": "mllin-coef-005#s4", "ok": false, "error": "Не удалось связаться с OpenRouter: RemoteProtocolError"}
+{"card_id": "mllin-coef-005#s5", "ok": true, "statuses": ["miss", "partial", "hit", "partial", "hit"]}
+{"card_id": "mllin-coef-005#s6", "ok": true, "statuses": ["miss", "partial", "hit", "hit", "hit"]}
+{"card_id": "mllin-imb-011#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mllin-imb-011#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mllin-imb-011#s3", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "miss", "hit"]}
+{"card_id": "mllin-imb-011#s4", "ok": true, "statuses": ["hit", "partial", "hit", "miss", "hit", "partial"]}
+{"card_id": "mllin-imb-011#s5", "ok": true, "statuses": ["hit", "miss", "miss", "hit", "hit", "partial"]}
+{"card_id": "mllin-imb-011#s6", "ok": true, "statuses": ["miss", "hit", "miss", "miss", "hit", "partial"]}
+{"card_id": "mllin-why-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mllin-why-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mllin-why-014#s3", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mllin-why-014#s4", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "miss"]}
+{"card_id": "mllin-why-014#s5", "ok": true, "statuses": ["hit", "hit", "partial", "partial", "miss"]}
+{"card_id": "mllin-why-014#s6", "ok": true, "statuses": ["partial", "hit", "hit", "hit", "miss"]}
+{"card_id": "mlm-calib-010#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlm-calib-010#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlm-calib-010#s3", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "miss"]}
+{"card_id": "mlm-calib-010#s4", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "partial"]}
+{"card_id": "mlm-calib-010#s5", "ok": true, "statuses": ["miss", "hit", "hit", "miss", "partial"]}
+{"card_id": "mlm-calib-010#s6", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "hit"]}
+{"card_id": "mlm-loss-013#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlm-loss-013#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlm-loss-013#s3", "ok": true, "statuses": ["partial", "miss", "partial", "miss", "miss"]}
+{"card_id": "mlm-loss-013#s4", "ok": true, "statuses": ["partial", "hit", "hit", "miss", "partial"]}
+{"card_id": "mlm-loss-013#s5", "ok": true, "statuses": ["miss", "hit", "partial", "miss", "partial"]}
+{"card_id": "mlm-loss-013#s6", "ok": true, "statuses": ["partial", "miss", "hit", "hit", "hit"]}
+{"card_id": "mlm-prauc-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "mlm-prauc-008#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "mlm-prauc-008#s3", "ok": true, "statuses": ["hit", "hit", "partial", "miss"]}
+{"card_id": "mlm-prauc-008#s4", "ok": true, "statuses": ["hit", "miss", "hit", "hit"]}
+{"card_id": "mlm-prauc-008#s5", "ok": true, "statuses": ["partial", "miss", "hit", "partial"]}
+{"card_id": "mlm-prauc-008#s6", "ok": true, "statuses": ["hit", "hit", "hit", "miss"]}
+{"card_id": "mlr-choose-003#s1", "ok": true, "statuses": ["hit", "hit", "hit", "partial", "hit"]}
+{"card_id": "mlr-choose-003#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "partial"]}
+{"card_id": "mlr-choose-003#s3", "ok": true, "statuses": ["partial", "partial", "miss", "hit", "partial"]}
+{"card_id": "mlr-choose-003#s4", "ok": true, "statuses": ["miss", "partial", "hit", "partial", "hit"]}
+{"card_id": "mlr-choose-003#s5", "ok": true, "statuses": ["hit", "hit", "partial", "hit", "miss"]}
+{"card_id": "mlr-choose-003#s6", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "partial"]}
+{"card_id": "mlr-loss-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "mlr-loss-008#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "mlr-loss-008#s3", "ok": true, "statuses": ["partial", "miss", "hit", "hit"]}
+{"card_id": "mlr-loss-008#s4", "ok": true, "statuses": ["hit", "miss", "miss", "hit"]}
+{"card_id": "mlr-loss-008#s5", "ok": true, "statuses": ["partial", "miss", "miss", "hit"]}
+{"card_id": "mlr-loss-008#s6", "ok": true, "statuses": ["partial", "miss", "partial", "miss"]}
+{"card_id": "mlr-resid-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlr-resid-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlr-resid-014#s3", "ok": true, "statuses": ["partial", "partial", "hit", "hit", "hit"]}
+{"card_id": "mlr-resid-014#s4", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "miss"]}
+{"card_id": "mlr-resid-014#s5", "ok": true, "statuses": ["miss", "miss", "partial", "hit", "miss"]}
+{"card_id": "mlr-resid-014#s6", "ok": true, "statuses": ["miss", "miss", "partial", "hit", "miss"]}
+{"card_id": "mlr-scale-011#s1", "ok": true, "statuses": ["miss", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlr-scale-011#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlr-scale-011#s3", "ok": true, "statuses": ["miss", "miss", "partial", "hit", "hit"]}
+{"card_id": "mlr-scale-011#s4", "ok": true, "statuses": ["hit", "hit", "miss", "hit", "partial"]}
+{"card_id": "mlr-scale-011#s5", "ok": true, "statuses": ["hit", "hit", "partial", "partial", "hit"]}
+{"card_id": "mlr-scale-011#s6", "ok": true, "statuses": ["miss", "hit", "miss", "miss", "hit"]}
+{"card_id": "mlreg-case-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlreg-case-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlreg-case-014#s3", "ok": true, "statuses": ["hit", "miss", "hit", "hit", "hit"]}
+{"card_id": "mlreg-case-014#s4", "ok": true, "statuses": ["miss", "hit", "hit", "hit", "partial"]}
+{"card_id": "mlreg-case-014#s5", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlreg-case-014#s6", "ok": true, "statuses": ["miss", "partial", "miss", "hit", "partial"]}
+{"card_id": "mlreg-lambda-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlreg-lambda-008#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlreg-lambda-008#s3", "ok": true, "statuses": ["partial", "partial", "hit", "hit", "miss"]}
+{"card_id": "mlreg-lambda-008#s4", "ok": true, "statuses": ["partial", "miss", "partial", "partial", "miss"]}
+{"card_id": "mlreg-lambda-008#s5", "ok": true, "statuses": ["partial", "miss", "partial", "partial", "miss"]}
+{"card_id": "mlreg-lambda-008#s6", "ok": true, "statuses": ["miss", "miss", "miss", "hit", "miss"]}
+{"card_id": "mlreg-norm-006#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "mlreg-norm-006#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "mlreg-norm-006#s3", "ok": true, "statuses": ["hit", "hit", "hit", "partial"]}
+{"card_id": "mlreg-norm-006#s4", "ok": true, "statuses": ["partial", "hit", "hit", "partial"]}
+{"card_id": "mlreg-norm-006#s5", "ok": true, "statuses": ["hit", "miss", "partial", "hit"]}
+{"card_id": "mlv-bv-003#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlv-bv-003#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlv-bv-003#s3", "ok": true, "statuses": ["miss", "hit", "hit", "miss", "partial"]}
+{"card_id": "mlv-leak-007#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlv-leak-007#s5", "ok": true, "statuses": ["partial", "hit", "miss", "partial", "partial"]}
+{"card_id": "mlv-leak-007#s6", "ok": true, "statuses": ["miss", "partial", "hit", "hit", "hit"]}
+{"card_id": "mlv-leak-011#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "mlv-leak-011#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "mlv-leak-011#s3", "ok": true, "statuses": ["partial", "miss", "partial", "partial", "partial"]}
+{"card_id": "mlv-leak-011#s4", "ok": true, "statuses": ["partial", "hit", "miss", "partial", "miss"]}
+{"card_id": "mlv-leak-011#s5", "ok": true, "statuses": ["hit", "hit", "miss", "hit", "hit"]}
+{"card_id": "mlv-leak-011#s6", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "hit"]}
+{"card_id": "np-vec-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "np-vec-008#s2", "ok": true, "statuses": ["miss", "partial", "miss", "miss"]}
+{"card_id": "np-vec-008#s3", "ok": true, "statuses": ["hit", "partial", "hit", "hit"]}
+{"card_id": "np-vec-008#s4", "ok": true, "statuses": ["hit", "miss", "hit", "miss"]}
+{"card_id": "np-vec-008#s5", "ok": true, "statuses": ["hit", "partial", "miss", "miss"]}
+{"card_id": "np-vec-008#s6", "ok": true, "statuses": ["miss", "partial", "hit", "miss"]}
+{"card_id": "stab-checkout-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "partial", "hit"]}
+{"card_id": "stab-checkout-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stab-checkout-015#s3", "ok": true, "statuses": ["partial", "partial", "partial", "miss", "partial"]}
+{"card_id": "stab-checkout-015#s4", "ok": true, "statuses": ["partial", "partial", "partial", "partial", "hit"]}
+{"card_id": "stab-checkout-015#s5", "ok": true, "statuses": ["partial", "partial", "partial", "miss", "miss"]}
+{"card_id": "stab-checkout-015#s6", "ok": true, "statuses": ["partial", "hit", "partial", "partial", "partial"]}
+{"card_id": "stab-creditlimit-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stab-creditlimit-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "partial"]}
+{"card_id": "stab-creditlimit-014#s3", "ok": true, "statuses": ["miss", "hit", "partial", "partial", "miss"]}
+{"card_id": "stab-creditlimit-014#s4", "ok": true, "statuses": ["hit", "partial", "hit", "miss", "partial"]}
+{"card_id": "stab-creditlimit-014#s5", "ok": true, "statuses": ["hit", "partial", "partial", "hit", "miss"]}
+{"card_id": "stab-creditlimit-014#s6", "ok": true, "statuses": ["miss", "partial", "partial", "miss", "miss"]}
+{"card_id": "stan-winners-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stan-winners-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stan-winners-015#s3", "ok": true, "statuses": ["partial", "hit", "partial", "hit"]}
+{"card_id": "stan-winners-015#s4", "ok": true, "statuses": ["partial", "partial", "partial", "miss"]}
+{"card_id": "stan-winners-015#s5", "ok": true, "statuses": ["partial", "miss", "partial", "hit"]}
+{"card_id": "stan-winners-015#s6", "ok": true, "statuses": ["hit", "miss", "hit", "hit"]}
+{"card_id": "stcase-champion-006#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcase-champion-006#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stcase-champion-006#s3", "ok": true, "statuses": ["partial", "hit", "hit", "hit", "partial"]}
+{"card_id": "stcase-champion-006#s4", "ok": true, "statuses": ["hit", "miss", "hit", "miss", "partial"]}
+{"card_id": "stcase-champion-006#s5", "ok": true, "statuses": ["hit", "partial", "partial", "miss", "miss"]}
+{"card_id": "stcase-champion-006#s6", "ok": true, "statuses": ["partial", "partial", "miss", "miss", "miss"]}
+{"card_id": "stcase-did-003#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcase-did-003#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stcase-did-003#s3", "ok": true, "statuses": ["miss", "partial", "hit", "hit", "miss"]}
+{"card_id": "stcase-did-003#s4", "ok": true, "statuses": ["miss", "partial", "hit", "hit", "miss"]}
+{"card_id": "stcase-did-003#s5", "ok": true, "statuses": ["hit", "miss", "hit", "hit", "miss"]}
+{"card_id": "stcase-did-003#s6", "ok": true, "statuses": ["partial", "partial", "miss", "partial", "hit"]}
+{"card_id": "stcase-drop-001#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcase-drop-001#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stcase-drop-001#s3", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "miss"]}
+{"card_id": "stcase-drop-001#s4", "ok": true, "statuses": ["hit", "hit", "hit", "partial", "partial"]}
+{"card_id": "stcase-drop-001#s5", "ok": true, "statuses": ["hit", "partial", "partial", "miss", "miss"]}
+{"card_id": "stcase-drop-001#s6", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "partial"]}
+{"card_id": "stcase-embeddings-010#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcase-embeddings-010#s2", "ok": true, "statuses": ["miss", "miss", "partial", "miss", "miss"]}
+{"card_id": "stcase-embeddings-010#s3", "ok": true, "statuses": ["hit", "partial", "hit", "miss", "hit"]}
+{"card_id": "stcase-embeddings-010#s4", "ok": true, "statuses": ["hit", "partial", "miss", "miss", "hit"]}
+{"card_id": "stcase-embeddings-010#s5", "ok": true, "statuses": ["hit", "partial", "miss", "partial", "hit"]}
+{"card_id": "stcase-embeddings-010#s6", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "hit"]}
+{"card_id": "stcase-explain-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stcase-explain-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stcase-explain-015#s3", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stcase-explain-015#s4", "ok": true, "statuses": ["partial", "miss", "partial", "hit"]}
+{"card_id": "stcase-explain-015#s5", "ok": true, "statuses": ["partial", "miss", "miss", "partial"]}
+{"card_id": "stcase-explain-015#s6", "ok": true, "statuses": ["partial", "hit", "hit", "miss"]}
+{"card_id": "stcase-srmwin-012#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stcase-srmwin-012#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stcase-srmwin-012#s3", "ok": true, "statuses": ["hit", "partial", "partial", "partial"]}
+{"card_id": "stcase-srmwin-012#s4", "ok": true, "statuses": ["hit", "partial", "partial", "partial"]}
+{"card_id": "stcase-srmwin-012#s5", "ok": true, "statuses": ["hit", "partial", "partial", "miss"]}
+{"card_id": "stcase-srmwin-012#s6", "ok": true, "statuses": ["partial", "hit", "miss", "hit"]}
+{"card_id": "stci-bootstrap-013#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stci-bootstrap-013#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stci-bootstrap-013#s3", "ok": true, "statuses": ["hit", "partial", "partial", "miss"]}
+{"card_id": "stci-bootstrap-013#s4", "ok": true, "statuses": ["miss", "partial", "partial", "hit"]}
+{"card_id": "stci-bootstrap-013#s5", "ok": true, "statuses": ["miss", "partial", "miss", "partial"]}
+{"card_id": "stci-bootstrap-013#s6", "ok": true, "statuses": ["miss", "partial", "hit", "miss"]}
+{"card_id": "stci-meanci-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stci-meanci-008#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stci-meanci-008#s3", "ok": true, "statuses": ["miss", "partial", "partial", "miss", "hit"]}
+{"card_id": "stci-meanci-008#s4", "ok": true, "statuses": ["partial", "miss", "partial", "miss", "hit"]}
+{"card_id": "stci-meanci-008#s5", "ok": true, "statuses": ["hit", "partial", "partial", "miss", "miss"]}
+{"card_id": "stci-meanci-008#s6", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "miss"]}
+{"card_id": "stci-overlap-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stci-overlap-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stci-overlap-015#s3", "ok": true, "statuses": ["miss", "hit", "miss", "hit"]}
+{"card_id": "stci-overlap-015#s4", "ok": true, "statuses": ["partial", "miss", "miss", "miss"]}
+{"card_id": "stci-overlap-015#s5", "ok": true, "statuses": ["miss", "hit", "miss", "miss"]}
+{"card_id": "stci-overlap-015#s6", "ok": true, "statuses": ["miss", "miss", "hit", "partial"]}
+{"card_id": "stcs-incomeshift-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stcs-incomeshift-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stcs-incomeshift-014#s3", "ok": true, "statuses": ["hit", "partial", "miss", "hit"]}
+{"card_id": "stcs-incomeshift-014#s4", "ok": true, "statuses": ["partial", "miss", "miss", "partial"]}
+{"card_id": "stcs-incomeshift-014#s5", "ok": true, "statuses": ["partial", "partial", "hit", "miss"]}
+{"card_id": "stcs-incomeshift-014#s6", "ok": true, "statuses": ["hit", "partial", "partial", "partial"]}
+{"card_id": "stcs-sdse-021#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcs-sdse-021#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stcs-sdse-021#s3", "ok": true, "statuses": ["miss", "hit", "miss", "miss", "miss"]}
+{"card_id": "stcs-sdse-021#s4", "ok": true, "statuses": ["miss", "hit", "partial", "miss", "miss"]}
+{"card_id": "stcs-sdse-021#s5", "ok": true, "statuses": ["miss", "partial", "miss", "partial", "partial"]}
+{"card_id": "stcs-sdse-021#s6", "ok": true, "statuses": ["miss", "partial", "miss", "partial", "partial"]}
+{"card_id": "stcs-winsor-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stcs-winsor-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stcs-winsor-015#s3", "ok": true, "statuses": ["partial", "hit", "partial", "partial"]}
+{"card_id": "stcs-winsor-015#s4", "ok": true, "statuses": ["partial", "miss", "miss", "partial"]}
+{"card_id": "stcs-winsor-015#s5", "ok": true, "statuses": ["miss", "miss", "miss", "partial"]}
+{"card_id": "stcs-winsor-015#s6", "ok": true, "statuses": ["miss", "miss", "partial", "hit"]}
+{"card_id": "stcup-explain-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcup-explain-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stcup-explain-014#s3", "ok": true, "statuses": ["hit", "miss", "partial", "hit", "miss"]}
+{"card_id": "stcup-explain-014#s5", "ok": true, "statuses": ["hit", "miss", "partial", "partial", "miss"]}
+{"card_id": "stcup-risk-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcup-risk-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stcup-risk-015#s3", "ok": true, "statuses": ["partial", "hit", "hit", "hit", "hit"]}
+{"card_id": "stcup-risk-015#s5", "ok": true, "statuses": ["partial", "miss", "miss", "hit", "hit"]}
+{"card_id": "stcup-risk-015#s6", "ok": true, "statuses": ["partial", "hit", "hit", "miss", "hit"]}
+{"card_id": "sthyp-managernosig-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "sthyp-managernosig-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "sthyp-managernosig-015#s3", "ok": true, "statuses": ["hit", "partial", "partial", "hit", "partial"]}
+{"card_id": "sthyp-managernosig-015#s5", "ok": true, "statuses": ["miss", "partial", "hit", "hit", "miss"]}
+{"card_id": "sthyp-managernosig-015#s6", "ok": true, "statuses": ["miss", "hit", "miss", "hit", "miss"]}
+{"card_id": "stprob-std-007#s1", "ok": true, "statuses": ["hit", "hit", "hit"]}
+{"card_id": "stprob-std-007#s2", "ok": true, "statuses": ["miss", "miss", "miss"]}
+{"card_id": "stprob-std-007#s3", "ok": true, "statuses": ["miss", "hit", "partial"]}
+{"card_id": "stprob-std-007#s4", "ok": true, "statuses": ["hit", "partial", "hit"]}
+{"card_id": "stprob-std-007#s5", "ok": true, "statuses": ["hit", "miss", "partial"]}
+{"card_id": "stprob-std-007#s6", "ok": true, "statuses": ["hit", "miss", "partial"]}
+{"card_id": "stpz-12months-008#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stpz-12months-008#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stpz-12months-008#s3", "ok": true, "statuses": ["hit", "hit", "partial", "partial"]}
+{"card_id": "stpz-12months-008#s4", "ok": true, "statuses": ["miss", "hit", "hit", "hit"]}
+{"card_id": "stpz-12months-008#s5", "ok": true, "statuses": ["hit", "hit", "partial", "miss"]}
+{"card_id": "stpz-12months-008#s6", "ok": true, "statuses": ["miss", "miss", "hit", "partial"]}
+{"card_id": "stpz-disease-010#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stpz-disease-010#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stpz-disease-010#s3", "ok": true, "statuses": ["hit", "partial", "partial", "miss"]}
+{"card_id": "stpz-disease-010#s4", "ok": true, "statuses": ["partial", "miss", "miss", "partial"]}
+{"card_id": "stpz-disease-010#s5", "ok": true, "statuses": ["miss", "hit", "miss", "partial"]}
+{"card_id": "stpz-disease-010#s6", "ok": true, "statuses": ["partial", "miss", "miss", "partial"]}
+{"card_id": "stpz-ht-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "stpz-ht-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "stpz-ht-015#s3", "ok": true, "statuses": ["hit", "hit", "partial", "hit"]}
+{"card_id": "stpz-ht-015#s6", "ok": true, "statuses": ["hit", "partial", "partial", "partial"]}
+{"card_id": "stss-derive-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stss-derive-014#s3", "ok": true, "statuses": ["partial", "miss", "partial", "hit", "hit"]}
+{"card_id": "stss-derive-014#s4", "ok": true, "statuses": ["miss", "miss", "miss", "hit", "miss"]}
+{"card_id": "stss-derive-014#s5", "ok": true, "statuses": ["partial", "miss", "hit", "miss", "partial"]}
+{"card_id": "stss-derive-014#s6", "ok": true, "statuses": ["partial", "hit", "partial", "miss", "hit"]}
+{"card_id": "stss-sms-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "stss-sms-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "miss"]}
+{"card_id": "stss-sms-015#s3", "ok": true, "statuses": ["miss", "hit", "hit", "hit", "hit"]}
+{"card_id": "stss-sms-015#s4", "ok": true, "statuses": ["hit", "partial", "hit", "hit", "hit"]}
+{"card_id": "stss-sms-015#s5", "ok": true, "statuses": ["partial", "partial", "hit", "hit", "hit"]}
+{"card_id": "stss-sms-015#s6", "ok": true, "statuses": ["partial", "hit", "partial", "hit", "hit"]}
+{"card_id": "sttest-choose-014#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit", "hit"]}
+{"card_id": "sttest-choose-014#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss", "partial"]}
+{"card_id": "sttest-choose-014#s3", "ok": true, "statuses": ["miss", "partial", "miss", "hit", "miss"]}
+{"card_id": "sttest-choose-014#s4", "ok": true, "statuses": ["partial", "hit", "miss", "partial", "miss"]}
+{"card_id": "sttest-choose-014#s5", "ok": true, "statuses": ["miss", "miss", "hit", "miss", "hit"]}
+{"card_id": "sttest-choose-014#s6", "ok": true, "statuses": ["partial", "hit", "partial", "partial", "hit"]}
+{"card_id": "sttest-ratio-015#s1", "ok": true, "statuses": ["hit", "hit", "hit", "hit"]}
+{"card_id": "sttest-ratio-015#s2", "ok": true, "statuses": ["miss", "miss", "miss", "miss"]}
+{"card_id": "sttest-ratio-015#s3", "ok": true, "statuses": ["hit", "miss", "hit", "partial"]}
+{"card_id": "sttest-ratio-015#s4", "ok": true, "statuses": ["miss", "partial", "miss", "hit"]}
+{"card_id": "sttest-ratio-015#s5", "ok": true, "statuses": ["hit", "partial", "hit", "hit"]}
+{"card_id": "sttest-ratio-015#s6", "ok": true, "statuses": ["hit", "miss", "hit", "hit"]}

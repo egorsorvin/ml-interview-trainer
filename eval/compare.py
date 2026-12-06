@@ -21,22 +21,24 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import confusion_matrix, f1_score
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "eval" / "trial"
+TRIAL = ROOT / "eval" / "trial"
+MAIN = ROOT / "eval" / "main"
+DATA = TRIAL
 LABELS = ["hit", "partial", "miss"]
 SEED = 20261206
 
 
-def read(name: str) -> list[dict]:
-    p = DATA / name
+def read(name: str, base: Path = TRIAL) -> list[dict]:
+    p = base / name
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
 
 
-def load() -> list[dict]:
+def load(base: Path = TRIAL) -> list[dict]:
     """Строка = тезис одного ответа: вопрос, тезис, ответ, правильный вердикт, вердикты судей."""
-    cards = {c["card_id"]: c for c in read("cards.jsonl")}
-    answers = {a["card_id"]: a for a in read("answers.jsonl") if a.get("ok")}
-    judges = {name: {r["card_id"]: r for r in read(f"{name}.jsonl")} for name in ("judge_v0", "judge_v1")}
-    blind = {r["card_id"]: r["statuses"] for r in read("review.jsonl")}
+    cards = {c["card_id"]: c for c in read("cards.jsonl", base)}
+    answers = {a["card_id"]: a for a in read("answers.jsonl", base) if a.get("ok")}
+    judges = {name: {r["card_id"]: r for r in read(f"{name}.jsonl", base)} for name in ("judge_v0", "judge_v1")}
+    blind = {r["card_id"]: r["statuses"] for r in read("review.jsonl", base)}
     sys_path = str(ROOT)
     import sys
 
@@ -57,9 +59,12 @@ def load() -> list[dict]:
                 "truth": truth,
             }
             row["blind"] = blind[cid][i] if cid in blind else None
+            row["topic"] = q.topic
             for name, res in judges.items():
                 r = res.get(cid)
-                row[name] = r["statuses"][i] if r and r.get("ok") and len(r["statuses"]) == len(q.rubric) else "miss"
+                row[name] = r["statuses"][i] if r and r.get("ok") and len(r["statuses"]) == len(q.rubric) else None
+            if any(row[name] is None for name in judges):  # судья не ответил (сеть, формат) — ответ не сравниваем
+                continue
             rows.append(row)
     return rows
 
@@ -118,7 +123,7 @@ def by_thresholds(scores: list[float], lo: float, hi: float) -> list[str]:
 
 def fit_thresholds(scores: list[float], truth: list[str]) -> tuple[float, float]:
     """Два порога, дающие лучший macro-F1 на части для подбора."""
-    grid = np.unique(np.round(scores, 3))
+    grid = np.unique(np.quantile(scores, np.linspace(0, 1, 41)))
     best, arg = -1.0, (0.0, 1.0)
     for i, lo in enumerate(grid):
         for hi in grid[i:]:
@@ -154,13 +159,23 @@ def split(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     return [r for r in rows if r["question_id"] not in hold], [r for r in rows if r["question_id"] in hold]
 
 
-def run() -> dict:
-    rows = load()
+def split_main(trial: list[dict], main: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Пробные вопросы — только подбор. Новые делятся по подтемам: половина подтем — отложенная часть."""
+    topics = sorted({r["topic"] for r in main})
+    rng = np.random.default_rng(SEED)
+    hold = set(rng.choice(topics, size=len(topics) // 2, replace=False))
+    return trial + [r for r in main if r["topic"] not in hold], [r for r in main if r["topic"] in hold]
+
+
+def run(use_main: bool = False) -> dict:
+    trial_rows = load(TRIAL)
+    main_rows = load(MAIN) if use_main else []
+    rows = trial_rows + main_rows
     for r in rows:
         r["s_kw"] = keyword_score(r["thesis"], r["answer"])
     for r, s in zip(rows, tfidf_scores(rows), strict=True):
         r["s_tfidf"] = s
-    dev, hold = split(rows)
+    dev, hold = split_main(trial_rows, main_rows) if use_main else split(rows)
     thresholds = {}
     for name, s in (("keywords", "s_kw"), ("tfidf", "s_tfidf")):
         lo, hi = fit_thresholds([r[s] for r in dev], [r["truth"] for r in dev])
@@ -183,8 +198,8 @@ def run() -> dict:
                 "F1 раскрыт": round(float(per_class[0]), 2),
                 "F1 частично": round(float(per_class[1]), 2),
                 "F1 не раскрыт": round(float(per_class[2]), 2),
-                "macro-F1 отложенная, против слепой разметки": round(
-                    macro_f1([r["blind"] for r in hold if r["blind"]], [r[m] for r in hold if r["blind"]]), 3
+                "macro-F1 подбор, против слепой разметки": round(
+                    macro_f1([r["blind"] for r in dev if r["blind"]], [r[m] for r in dev if r["blind"]]), 3
                 ),
             }
         )
@@ -193,7 +208,7 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
-    res = run()
+    res = run(use_main=MAIN.joinpath("judge_v1.jsonl").exists())
     print(f"тезисов: подбор {len(res['dev'])}, отложенная {len(res['hold'])}")
     for t in res["table"]:
         print(t)
