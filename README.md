@@ -115,6 +115,7 @@ python eval/review.py             # ручная проверка вслепую
 | Формат вопросов и промпт, которым они генерируются | `docs/FORMAT.md`, `docs/PROMPT_FOR_QUESTION_CHAT.md` |
 | Дизайн-документ ML-системы | `docs/ml_system_design_doc.md` |
 | Анализ данных: банк вопросов, пробный оценочный набор | `notebooks/01_question_bank_eda.ipynb`, `notebooks/02_trial_eval_set_eda.ipynb` |
+| Бейзлайны и основная модель (ДЗ3): сравнение подходов | `notebooks/03_baselines_and_judge.ipynb`, `eval/compare.py`, `eval/judge_v1.py` |
 | Оценочный набор: генерация ответов по сценариям, страница ручной проверки, данные пробного прогона | `eval/generate.py`, `eval/review.py`, `eval/trial/` |
 | Тесты | `tests/` |
 
