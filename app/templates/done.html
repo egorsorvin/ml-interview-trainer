@@ -2,7 +2,7 @@
 {% block title %}Итоги{% endblock %}
 {% block content %}
 <h1>Сессия завершена</h1>
-<p class="muted">{{ MODES[s.mode] }}{% if s.topic %} · {{ s.topic }}{% endif %}</p>
+<p class="muted">{{ MODES[s.mode] }}{% if s.topic %} · {{ s.topic|topic_full }}{% endif %}</p>
 
 <div class="stats">
   <div class="stat"><b>{{ n }}</b><span>вопросов</span></div>
@@ -23,7 +23,11 @@
 {% endif %}
 
 <div class="actions">
+  {% if s.mode in ('daily', 'extra') and not s.topic %}
+  <a class="btn primary" href="/start?mode=extra">Ещё 10</a>
+  {% else %}
   <a class="btn primary" href="/start?mode={{ s.mode }}{% if s.topic %}&topic={{ s.topic }}{% endif %}{% if s.tag %}&tag={{ s.tag }}{% endif %}">Ещё одну такую же</a>
+  {% endif %}
   <a class="btn" href="/">На главную</a>
 </div>
 {% endblock %}

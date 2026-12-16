@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<h1>Вход</h1>
+{% if error %}<div class="banner bad">{{ error }}</div>{% endif %}
+<form method="post" action="/login" class="card" style="max-width:420px">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label class="small muted">Логин<input type="text" name="login" value="{{ login }}" autocomplete="username" autocapitalize="none" required autofocus></label>
+  <label class="small muted" style="display:block;margin-top:10px">Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+  <div class="actions"><button class="btn primary" type="submit">Войти</button></div>
+  <p class="muted small" style="margin:0">Нет аккаунта? <a href="/register">Регистрация по коду доступа</a></p>
+</form>
+{% endblock %}

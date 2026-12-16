@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_prefs.html" import prefs_fields %}
+{% block title %}Настройка{% endblock %}
+{% block content %}
+<h1>Добро пожаловать</h1>
+<p class="muted">Три вопроса, чтобы подобрать задания. Всё можно поменять в настройках.</p>
+{% if error %}<div class="banner bad">{{ error }}</div>{% endif %}
+<form method="post" action="/welcome">
+  {{ prefs_fields(topics, paused, daily, daily_choices, pace, presets, first=True) }}
+  <div class="actions sticky-save"><button class="btn primary wide" type="submit">Начать</button></div>
+</form>
+{% endblock %}

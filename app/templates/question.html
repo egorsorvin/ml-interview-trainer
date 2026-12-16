@@ -3,7 +3,7 @@
 {% block title %}Вопрос {{ pos }}/{{ total }}{% endblock %}
 {% block content %}
 <div class="qhead">
-  <span>{{ MODES[s.mode] }}{% if s.topic %} · {{ s.topic }}{% endif %}{% if retry %} · <b style="color:var(--warn)">повтор ошибки</b>{% endif %}</span>
+  <span>{{ MODES[s.mode] }}{% if s.topic %} · {{ s.topic|topic_full }}{% endif %}{% if retry %} · <b style="color:var(--warn)">повтор ошибки</b>{% endif %}</span>
   <span>{{ pos }} / {{ total }}</span>
 </div>
 <div class="progress"><i style="width:{{ (100 * (pos - 1) / total)|round }}%"></i></div>

@@ -1,0 +1,32 @@
+{
+	http_port 80
+	https_port 8443
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+mltrainer.duckdns.org {
+	encode gzip
+	request_body {
+		max_size 25MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8090
+}
+
+# старый адрес: перенаправление на новый
+212-16-78-91.sslip.io {
+	redir https://mltrainer.duckdns.org:8443{uri} permanent
+}
+
+http://mltrainer.duckdns.org, http://212-16-78-91.sslip.io, http://212.16.78.91 {
+	redir https://mltrainer.duckdns.org:8443{uri} permanent
+}

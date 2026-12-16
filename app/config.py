@@ -25,6 +25,13 @@ DATA_DIR = Path(os.environ.get("TRAINER_DATA", BASE_DIR / "data"))
 DB_PATH = DATA_DIR / "trainer.db"
 QUESTIONS_DIR = Path(os.environ.get("TRAINER_QUESTIONS", BASE_DIR / "questions"))
 
+# --- аккаунты ---
+# TRAINER_AUTH=0 — без входа, всё от имени админа (локальный запуск на 127.0.0.1)
+AUTH = os.environ.get("TRAINER_AUTH", "1") != "0"
+SECURE_COOKIE = os.environ.get("TRAINER_SECURE_COOKIE", "0") == "1"  # 1 за HTTPS
+SESSION_DAYS = 60
+USER_DAILY_LLM_LIMIT = float(os.environ.get("TRAINER_USER_DAILY_LLM_LIMIT", 0.3))  # USD в день на обычного пользователя
+
 NEW_PER_DAY = int(os.environ.get("TRAINER_NEW_PER_DAY", 15))
 DUE_LIMIT = 80  # максимум повторений в одной ежедневной сессии
 DEFAULT_SESSION_N = 10
@@ -34,10 +41,24 @@ WEAK_THRESHOLD = 0.7  # средняя доля правильного за по
 # --- расписание повторений (FSRS) ---
 # retention — целевая вероятность вспомнить в момент повтора; cap — потолок интервала в днях
 SRS_PRESETS = {
-    "intensive": {"label": "Интенсив", "retention": 0.95, "cap": 3},
-    "normal": {"label": "Обычный", "retention": 0.93, "cap": 14},
-    "support": {"label": "Поддержка", "retention": 0.90, "cap": 30},
+    "intensive": {"label": "Собеседование скоро", "when": "В ближайшие пару недель", "retention": 0.95, "cap": 3},
+    "normal": {"label": "Обычный", "when": "Через месяц или позже", "retention": 0.93, "cap": 14},
+    "support": {"label": "Поддерживаю форму", "when": "Не скоро, просто держу форму", "retention": 0.90, "cap": 30},
 }
+
+# --- сколько вопросов в день ---
+# N — личная настройка. Новые вопросы: обычно четверть N; если повторений накопилось больше 2N — 10% (минимум 1),
+# чтобы долг рассасывался; если повторений мало, новые добирают свободные места.
+DAILY_CHOICES = (10, 20, 30, 50)
+DEFAULT_DAILY = 20
+NEW_SHARE = 0.25
+NEW_SHARE_OVERLOADED = 0.10
+NEW_SHARE_MAX = (
+    1.0  # свободные места новые могут занять целиком: завтра повторений станет больше, и доля новых упадёт сама
+)
+EXTRA_N = 10  # «Ещё 10» после дневной нормы
+INTERVIEW_TESTS = 5  # мини-собес: сначала вопросы с вариантами, потом устные
+INTERVIEW_ORAL = 5
 DEFAULT_SRS_MODE = "normal"
 
 # --- ограничение роста интервала за один ответ ---
