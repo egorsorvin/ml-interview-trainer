@@ -285,3 +285,50 @@ def test_welcome_and_error_reports():
         assert conn.execute("SELECT flagged FROM questions WHERE id=?", (qid,)).fetchone()[0] == 0
     admin.post(f"/reports/{rid}/resolve")
     assert "в ответе опечатка" not in admin.get("/flagged").text
+
+
+def test_inference_api(monkeypatch):
+    from app import llm
+
+    c = TestClient(app)
+    h = c.get("/health")
+    assert h.status_code == 200 and h.json()["db"] is True
+    with db() as conn:
+        row = conn.execute("SELECT id, data FROM questions WHERE type='open' AND active=1 LIMIT 1").fetchone()
+    qid, rubric = row["id"], json.loads(row["data"])["rubric"]
+    body = {"question_id": qid, "answer": "Сначала проверю данные, затем метрику."}
+    assert c.post("/api/v1/grade", json=body).status_code == 401
+    assert c.post("/api/v1/token", json={"login": "boss", "password": "wrong"}).status_code == 401
+    token = c.post("/api/v1/token", json={"login": "boss", "password": ADMIN_PW}).json()["token"]
+    head = {"Authorization": f"Bearer {token}"}
+    assert qid in [q["id"] for q in c.get("/api/v1/questions", headers=head).json()]
+
+    async def fake_chat(messages, model, max_tokens=1800):
+        assert "quote" in messages[0]["content"]
+        points = [
+            {"status": "hit", "quote": "сначала проверю данные"},
+            {"status": "partial", "quote": "такого в ответе нет"},
+        ]
+        points += [{"status": "miss", "quote": "лишнее"}] * (len(rubric) - 2)
+        return json.dumps({"points": points, "feedback": "ок"}), 0.0, False
+
+    monkeypatch.setattr(llm, "_chat", fake_chat)
+    r = c.post("/api/v1/grade", json=body, headers=head).json()
+    assert [p["quote"] for p in r["points"]] == ["сначала проверю данные"] + [""] * (len(rubric) - 1)
+    assert r["fraction"] == round(1.5 / len(rubric), 4) and r["seconds"] >= 0
+    assert c.post("/api/v1/grade", json=body | {"question_id": "нет"}, headers=head).status_code == 404
+
+
+def test_overload_is_rejected_not_queued(monkeypatch):
+    from app import llm
+
+    monkeypatch.setattr(config, "openrouter_key", lambda: "test")
+    monkeypatch.setattr(config, "MAX_LLM_IN_FLIGHT", 0)
+    c = TestClient(app)
+    token = c.post("/api/v1/token", json={"login": "boss", "password": ADMIN_PW}).json()["token"]
+    with db() as conn:
+        qid = conn.execute("SELECT id FROM questions WHERE type='open' AND active=1 LIMIT 1").fetchone()[0]
+    r = c.post(
+        "/api/v1/grade", json={"question_id": qid, "answer": "ответ"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert r.status_code == 503 and r.headers["retry-after"] == "5" and llm._in_flight == 0

@@ -64,7 +64,7 @@
     {% for p in res.points %}
       <li class="v-{{ p.status }}">
         <span class="v-ico">{{ {'hit': '✓', 'partial': '≈', 'miss': '✗'}[p.status] }}</span>
-        <div>{{ p.text|md_inline }}{% if p.comment %}<div class="muted small">{{ p.comment|md_inline }}</div>{% endif %}</div>
+        <div>{{ p.text|md_inline }}{% if p.quote %}<div class="small quote">«{{ p.quote }}»</div>{% endif %}{% if p.comment %}<div class="muted small">{{ p.comment|md_inline }}</div>{% endif %}</div>
       </li>
     {% endfor %}
   </ul>

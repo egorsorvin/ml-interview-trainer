@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import base64
+import functools
 import io
 import json
 import re
@@ -34,6 +35,10 @@ class LLMError(Exception):
 
 class BudgetExceeded(LLMError):
     pass
+
+
+class Busy(LLMError):
+    """Слишком много одновременных запросов к моделям."""
 
 
 # ---------- учёт расходов ----------
@@ -104,8 +109,15 @@ def enabled() -> bool:
 # ---------- HTTP ----------
 
 
+@functools.cache
+def _ssl_context():
+    """Загрузка сертификатов — десятые доли секунды процессора, поэтому один раз на процесс, а не на каждый запрос."""
+    return httpx.create_ssl_context()
+
+
 def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
+        verify=_ssl_context(),
         base_url=config.OPENROUTER_BASE_URL,
         timeout=httpx.Timeout(120.0, connect=15.0),
         transport=_TRANSPORT,
@@ -127,18 +139,38 @@ def _error_text(resp: httpx.Response) -> str:
     return f"{resp.status_code}: {msg}"
 
 
+# результат последнего обращения к OpenRouter — для /health (например, истёкший ключ даёт HTTP 401)
+last_call: dict = {"ok": None, "error": None, "ts": None}
+
+
+_in_flight = 0
+
+
 async def _post(path: str, body: dict) -> httpx.Response:
+    global _in_flight
     if not enabled():
+        last_call.update(ok=False, error="нет ключа", ts=iso(utcnow()))
         raise LLMError(
             "Не задан ключ OPENROUTER_API_KEY: добавь его в файл .env рядом с run.bat и перезапусти приложение."
         )
+    if _in_flight >= config.MAX_LLM_IN_FLIGHT:
+        raise Busy("Сейчас много проверок одновременно. Попробуй ещё раз через несколько секунд.")
+    _in_flight += 1
     try:
         async with _client() as client:
-            return await client.post(path, json=body)
+            resp = await client.post(path, json=body)
+        # 400/422 — запрос повторяется без неподдерживаемого параметра, это не сбой провайдера
+        failed = resp.status_code >= 400 and resp.status_code not in (400, 422)
+        last_call.update(ok=not failed, error=f"HTTP {resp.status_code}" if failed else None, ts=iso(utcnow()))
+        return resp
     except httpx.TimeoutException as e:
+        last_call.update(ok=False, error="таймаут", ts=iso(utcnow()))
         raise LLMError("OpenRouter не ответил вовремя. Попробуй ещё раз.") from e
     except httpx.HTTPError as e:
+        last_call.update(ok=False, error="нет связи", ts=iso(utcnow()))
         raise LLMError(f"Не удалось связаться с OpenRouter: {e.__class__.__name__}") from e
+    finally:
+        _in_flight -= 1
 
 
 def _auth_hint(resp: httpx.Response) -> str:
@@ -274,13 +306,14 @@ class Point(BaseModel):
     text: str = ""
     status: Literal["hit", "partial", "miss"]
     comment: str = ""
+    quote: str = ""  # дословный фрагмент ответа, подтверждающий вердикт
 
     @field_validator("status", mode="before")
     @classmethod
     def _status(cls, v):
         return str(v).strip().lower()
 
-    @field_validator("text", "comment", mode="before")
+    @field_validator("text", "comment", "quote", mode="before")
     @classmethod
     def _str(cls, v):
         return "" if v is None else str(v).strip()
@@ -325,6 +358,33 @@ major_error = true только если ошибка искажает суть 
 Верни ТОЛЬКО JSON без пояснений и без markdown-ограждения, по схеме:
 {"points": [{"text": "формулировка пункта", "status": "hit|partial|miss", "comment": "..."}], \
 "mistakes": ["..."], "major_error": false, "feedback": "..."}"""
+
+
+RULE = """
+
+Правило разметки для каждого пункта (строго):
+- hit — в ответе названы ВСЕ части пункта (каждый элемент перечисления, условие, следствие);
+- partial — названа только часть: не все элементы перечисления, или суть без ключевого условия/следствия;
+- miss — ничего из пункта не названо, или сказано неверно.
+Суть без точного термина засчитывается. Если пункт требует «хотя бы один» пример, partial не ставь:
+один верный пример — hit, ни одного — miss. Не завышай: общие слова без конкретики — miss."""
+
+QUOTE = """
+
+В каждый элемент points добавь поле "quote": для hit и partial — дословный непрерывный фрагмент из <user_answer> \
+(от 3 до 15 слов, без изменений и пропусков), который подтверждает вердикт; для miss — пустая строка."""
+
+# судья v2 в сервисе: промпт v0 + правило разметки (v1) + цитаты. Сравнение вариантов — eval/measure_judge.py
+GRADER_PROMPT = SYSTEM_PROMPT + RULE + QUOTE
+
+
+def _norm(s: str) -> str:
+    return " ".join(re.findall(r"\w+", s.lower()))
+
+
+def quote_found(quote: str, answer: str) -> bool:
+    """Цитата действительно есть в ответе (регистр и пунктуация не важны)."""
+    return bool(_norm(quote)) and _norm(quote) in _norm(answer)
 
 
 def _build_user_message(q: dict, answer: str) -> str:
@@ -418,10 +478,11 @@ async def grade(
     ensure_budget(conn, user)
     cfg = settings.llm_cfg(conn)
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": GRADER_PROMPT},
         {"role": "user", "content": _build_user_message(q, answer)},
     ]
     total_cost, any_estimated, out, last_err = 0.0, False, None, ""
+    started = time.perf_counter()
     for _attempt in range(2):
         content, cost, est = await _chat(messages, cfg["grader_model"])
         total_cost += cost
@@ -456,6 +517,13 @@ async def grade(
     suggested = srs.rating_from_fraction(frac)
     if out.major_error:
         suggested = min(suggested, 2)
+    quotes_missing = 0
+    for p in out.points:
+        if p.status == "miss":
+            p.quote = ""
+        elif not quote_found(p.quote, answer):  # выдуманную цитату не показываем
+            p.quote = ""
+            quotes_missing += 1
     result = {
         "points": [p.model_dump() for p in out.points],
         "mistakes": out.mistakes,
@@ -465,6 +533,8 @@ async def grade(
         "suggested": suggested,
         "model": cfg["grader_model"],
         "transcript": answer,
+        "quotes_missing": quotes_missing,
+        "seconds": round(time.perf_counter() - started, 2),
     }
     check_id = record_call(
         conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], result, user.id

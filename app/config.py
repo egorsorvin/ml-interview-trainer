@@ -79,6 +79,8 @@ DEFAULT_STT_MODEL = os.environ.get("TRAINER_STT_MODEL", "elevenlabs/scribe-v2")
 DEFAULT_GRADER_MODEL = os.environ.get("TRAINER_GRADER_MODEL", "anthropic/claude-haiku-5.5")
 DEFAULT_LLM_MONTHLY_LIMIT = float(os.environ.get("TRAINER_LLM_MONTHLY_LIMIT", 5.0))  # USD
 STT_FALLBACK_PRICE_PER_SEC = 0.0000306  # если OpenRouter не вернул стоимость (Scribe v2)
+# одновременных запросов к моделям; больше — сразу отказ: каждый держит ~2 МБ, и без предела сервис падает по памяти
+MAX_LLM_IN_FLIGHT = int(os.environ.get("TRAINER_MAX_LLM_IN_FLIGHT", 60))
 MAX_AUDIO_BYTES = 24 * 1024 * 1024
 STT_LANGUAGE = os.environ.get("TRAINER_STT_LANGUAGE", "ru")
 

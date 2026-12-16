@@ -82,6 +82,23 @@ python eval/review.py             # ручная проверка вслепую
 
 Микрофон работает на `localhost` и по HTTPS (при удалённом доступе без HTTPS браузер его не даст).
 
+## API проверки ответа
+
+Инференс без веб-интерфейса. Все методы и форма запроса — <https://mltrainer.duckdns.org:8443/docs>, локально
+<http://127.0.0.1:8000/docs>.
+
+```bash
+URL=https://mltrainer.duckdns.org:8443
+curl $URL/health                                    # без входа
+TOKEN=$(curl -s $URL/api/v1/token -H 'Content-Type: application/json' \
+  -d '{"login": "ЛОГИН", "password": "ПАРОЛЬ"}' | python -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -s $URL/api/v1/questions -H "Authorization: Bearer $TOKEN"
+curl -s $URL/api/v1/grade -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"question_id": "ID_ВОПРОСА", "answer": "текст ответа"}'
+```
+
+Локально через `run.bat` токен не нужен: вход отключён (`TRAINER_AUTH=0`).
+
 ## Режимы повторений
 
 В **Настройках** выбирается режим: Интенсив (вероятность вспомнить 0,95, потолок 3 дня), Обычный (0,93, 14 дней),
@@ -109,14 +126,18 @@ python eval/review.py             # ручная проверка вслепую
 | Расписание повторений (FSRS), режимы | `app/srs.py`, `app/settings.py` |
 | Сборка очередей (ежедневная, тема, слабые места, мини-собес) | `app/planner.py` |
 | Распознавание речи и проверка ответов | `app/llm.py` |
+| JSON API инференса и `/health` | `app/api.py` |
 | Веб-слой | `app/main.py`, `app/templates/`, `app/static/` |
 | Прогресс, настройки, журнал расходов | `data/trainer.db` (SQLite; для бэкапа копируй файл, в git не попадает) |
-| Банк вопросов | `questions/` (YAML; `demo/` — примеры, `inbox/` — импортированные батчи) |
+| Банк вопросов | `questions/` (YAML; `inbox/` — импортированные батчи) |
 | Формат вопросов и промпт, которым они генерируются | `docs/FORMAT.md`, `docs/PROMPT_FOR_QUESTION_CHAT.md` |
 | Дизайн-документ ML-системы | `docs/ml_system_design_doc.md` |
 | Анализ данных: банк вопросов, пробный оценочный набор | `notebooks/01_question_bank_eda.ipynb`, `notebooks/02_trial_eval_set_eda.ipynb` |
 | Бейзлайны и основная модель (ДЗ3): основной оценочный набор и сравнение подходов | `notebooks/03_baselines_and_judge.ipynb`, `eval/build_main.py`, `eval/compare.py`, `eval/judge_v1.py`, `eval/main/` |
 | Оценочный набор: генерация ответов по сценариям, страница ручной проверки, данные пробного прогона | `eval/generate.py`, `eval/review.py`, `eval/trial/` |
+| Замеры судьи: цена, задержка, стабильность, цитаты | `eval/measure_judge.py`, `eval/main/measure.jsonl` |
+| Нагрузочный тест | `loadtest/` |
+| Развёртывание | `deploy/` |
 | Тесты | `tests/` |
 
 Переменные окружения (или строки в `.env`): `TRAINER_NEW_PER_DAY` (новых вопросов в день, по умолчанию 15),
@@ -125,10 +146,8 @@ python eval/review.py             # ручная проверка вслепую
 
 ## Доступ с телефона
 
-- Быстро: поставить Tailscale на ПК и телефон, запустить сервер с `--host 0.0.0.0` и открыть `http://<имя-пк>:8000`.
-  ПК должен быть включён. Для микрофона нужен HTTPS (`tailscale serve`).
-- Постоянно: Docker/VPS с томом под `data/` и `questions/`, ключ OpenRouter в секретах хостинга. Авторизации в
-  приложении нет: перед публикацией нужно закрыть его паролем или VPN, репозиторий держать приватным.
+Сервис развёрнут: <https://mltrainer.duckdns.org:8443>, регистрация по коду доступа. Установка и обновление —
+[deploy/README.md](deploy/README.md).
 
 ## Что дальше
 

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, config, importer, llm, settings, srs, stats, topics
+from . import api, auth, config, importer, llm, settings, srs, stats, topics
 from .auth import User
 from .db import db, get_db, init_db, iso, tx, utcnow
 from .planner import MODES, create_session
@@ -61,7 +61,7 @@ templates.env.globals["AUTH"] = lambda: config.AUTH
 templates.env.filters["topic_name"] = topics.name
 templates.env.filters["topic_full"] = topics.full_name
 
-PUBLIC_PATHS = {"/login", "/register", "/favicon.ico"}
+PUBLIC_PATHS = {"/login", "/register", "/favicon.ico", "/health", "/api/v1/token", "/docs", "/openapi.json"}
 PAGE_SIZE = 50
 
 
@@ -89,7 +89,8 @@ async def auth_middleware(request: Request, call_next):
         return await call_next(request)
     path = request.url.path
     user = None
-    token = request.cookies.get(auth.COOKIE)
+    bearer = request.headers.get("authorization", "")
+    token = bearer[7:].strip() if bearer[:7].lower() == "bearer " else request.cookies.get(auth.COOKIE)
     if token:
         with db() as conn:
             user = auth.user_by_token(conn, token)
@@ -219,6 +220,9 @@ async def account_password(
         return render(request, "account.html", saved=False, error=err)
     auth.set_password(conn, user.id, new)
     return _login_response(conn, user.id, "/account?saved=1")
+
+
+app.include_router(api.router)
 
 
 # ---------- helpers ----------
@@ -502,7 +506,7 @@ def _json_error(message: str, status: int = 400) -> JSONResponse:
 
 
 def _llm_status(e: llm.LLMError) -> int:
-    return 402 if isinstance(e, llm.BudgetExceeded) else 502
+    return 402 if isinstance(e, llm.BudgetExceeded) else 503 if isinstance(e, llm.Busy) else 502
 
 
 @app.post("/api/transcribe")

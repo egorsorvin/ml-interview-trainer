@@ -242,3 +242,6 @@ select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .nav { gap: 1rem; justify-content: space-between; }
   .nav .brand, .nav .nav-account { display: none; }
 }
+
+/* --- цитата из ответа в разборе --- */
+.quote { border-left: 2px solid var(--border); padding-left: 8px; margin: 3px 0; }
