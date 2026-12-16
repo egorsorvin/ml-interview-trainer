@@ -1,16 +1,9 @@
-import os
+import json
 import re
 import shutil
-import tempfile
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-_tmp = Path(tempfile.mkdtemp(prefix="trainer-test-"))
-os.environ["TRAINER_DATA"] = str(_tmp / "data")
-os.environ["TRAINER_QUESTIONS"] = str(_tmp / "questions")
-shutil.copytree(ROOT / "questions" / "demo", _tmp / "questions" / "demo")
 
 import pytest
+from conftest import ROOT, _tmp
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -25,10 +18,12 @@ def client():
 
 
 def test_demo_file_is_valid():
-    res = parse_text((ROOT / "questions" / "demo" / "demo.yaml").read_text(encoding="utf-8"), "demo")
+    res = parse_text((ROOT / "tests" / "fixtures" / "demo" / "demo.yaml").read_text(encoding="utf-8"), "demo")
     assert not res.errors, res.errors
     assert {q.type for q in res.questions} == {"mcq", "multi", "card", "open", "code"}
-    new = parse_text((ROOT / "questions" / "demo" / "demo_new_types.yaml").read_text(encoding="utf-8"), "demo2")
+    new = parse_text(
+        (ROOT / "tests" / "fixtures" / "demo" / "demo_new_types.yaml").read_text(encoding="utf-8"), "demo2"
+    )
     assert not new.errors, new.errors
     assert {q.type for q in new.questions} == {"match", "order"}
 
@@ -133,7 +128,7 @@ def test_math_render():
 
 def test_full_flow(client):
     r = client.get("/")
-    assert r.status_code == 200 and "к повторению" in r.text
+    assert r.status_code == 200 and "Сделано" in r.text
 
     r = client.get("/start?mode=daily", follow_redirects=False)
     assert r.status_code == 303
@@ -182,7 +177,16 @@ def test_double_submit_is_ignored(client):
     )
     page = client.get(f"/s/{sid}")
     qid = re.search(r'name="qid" value="([^"]+)"', page.text).group(1)
+    # ответ должен подходить к типу вопроса: случайная сессия может начаться с «сопоставь» или «порядка»
+    from app.db import db
+
+    with db() as conn:
+        q = json.loads(conn.execute("SELECT data FROM questions WHERE id=?", (qid,)).fetchone()["data"])
     data = {"qid": qid, "choice": "0", "rating": "3", "time_ms": "1"}
+    if q["type"] == "match":
+        data |= {f"m{i}": str(i) for i in range(len(q["pairs"]))}
+    elif q["type"] == "order":
+        data["order"] = [str(i) for i in range(len(q["items"]))]
     first = client.post(f"/s/{sid}/answer", data=data, follow_redirects=False)
     assert first.headers["location"].startswith("/r/")
     # тот же qid второй раз: очередь уже ушла вперёд → запись не создаётся, просто возвращаем на текущий вопрос
@@ -208,16 +212,18 @@ def test_paste_import_and_flag(client):
     - {text: a}
     - {text: b}
 ```"""
+    inbox = _tmp / "questions" / "inbox"
+    before = set(inbox.glob("batch-*.yaml"))  # батчи других тестов
     r = client.post("/import", data={"text": batch})
     assert r.status_code == 200
     assert "новых <b>1</b>" in r.text and "paste-bad" in r.text
-    saved = list((_tmp / "questions" / "inbox").glob("batch-*.yaml"))
+    saved = list(set(inbox.glob("batch-*.yaml")) - before)
     assert len(saved) == 1 and "paste-001" in saved[0].read_text(encoding="utf-8")
 
     # повторная вставка того же батча ничего не дублирует
     r2 = client.post("/import", data={"text": batch})
     assert "без изменений <b>1</b>" in r2.text
-    assert len(list((_tmp / "questions" / "inbox").glob("batch-*.yaml"))) == 1
+    assert len(set(inbox.glob("batch-*.yaml")) - before) == 1
 
     # флаг убирает вопрос из выдачи; правка YAML — снимает
     client.post("/q/paste-001/flag", data={"note": "проверь знак"}, follow_redirects=False)
@@ -244,41 +250,45 @@ def test_srs_modes_cap_intervals_and_previews(client):
 
     qid = "demo-la-eig-001"
     with db() as conn:
-        p = settings.srs_params(conn)
+        p = settings.srs_params(conn, 1)
         assert p["mode"] == "normal" and p["cap"] == 14 and p["retention"] == 0.93
         # серия «Легко» упирается в потолок режима
         t = utcnow()
         for _ in range(8):
-            due = srs.apply_review(conn, qid, 4, t)
+            due = srs.apply_review(conn, 1, qid, 4, t)
             assert due - t <= timedelta(days=p["cap"], hours=1)
             t = due
         assert due - utcnow() > timedelta(days=10)  # а потолок 14 дней действительно достигается
 
         # интенсив: потолок 3 дня; уже назначенные сроки подтягиваются под него, повторный вызов ничего не меняет
-        settings.set_srs(conn, 0.95, 3)
-        assert settings.srs_params(conn)["mode"] == "intensive"
+        settings.set_srs(conn, 1, 0.95, 3)
+        assert settings.srs_params(conn, 1)["mode"] == "intensive"
         assert srs.clamp_existing_due(conn) >= 1
         row = conn.execute("SELECT due FROM cards WHERE question_id=?", (qid,)).fetchone()
         assert row["due"] <= iso(utcnow() + timedelta(days=3, minutes=1))
         assert srs.clamp_existing_due(conn) == 0
-        pv = srs.preview_intervals(conn, qid, utcnow())
+        pv = srs.preview_intervals(conn, 1, qid, utcnow())
         assert set(pv) == {1, 2, 3, 4} and all(v.endswith("дн.") for v in pv.values())
 
         # произвольные значения → custom, границы ограничиваются
-        settings.set_srs(conn, 0.5, 9999)
-        cur = settings.srs_params(conn)
+        settings.set_srs(conn, 1, 0.5, 9999)
+        cur = settings.srs_params(conn, 1)
         assert cur["mode"] == "custom" and cur["retention"] == 0.70 and cur["cap"] == 365
-        settings.set_srs(conn, 0.93, 14)  # вернуть режим по умолчанию
-        assert settings.srs_params(conn)["mode"] == "normal"
+        settings.set_srs(conn, 1, 0.93, 14)  # вернуть режим по умолчанию
+        assert settings.srs_params(conn, 1)["mode"] == "normal"
 
-    r = client.post("/settings/srs", data={"retention": "0,90", "cap": "30"}, follow_redirects=False)
-    assert r.status_code == 303 and "saved=srs" in r.headers["location"]
+    # одна форма настроек: темы, темп, норма в день
     with db() as conn:
-        assert settings.srs_params(conn)["mode"] == "support"
-    assert "Поддержка" in client.get("/settings").text
-    bad = client.post("/settings/srs", data={"retention": "abc", "cap": "x"}, follow_redirects=False)
-    assert "srs_bad" in bad.headers["location"]
-    client.post("/settings/srs", data={"retention": "0.93", "cap": "14"})
+        known = sorted({r[0].split("/")[0] for r in conn.execute("SELECT topic FROM questions WHERE active=1")})
+    r = client.post("/settings", data={"enabled": known, "pace": "support", "daily": "30"}, follow_redirects=False)
+    assert r.status_code == 303 and "saved=1" in r.headers["location"]
+    with db() as conn:
+        assert settings.srs_params(conn, 1)["mode"] == "support"
+        assert settings.daily_n(conn, 1) == 30
+    page = client.get("/settings").text
+    assert 'value="support" checked' in page and 'value="30" checked' in page
+    assert "Выбери хотя бы одну тему" in client.post("/settings", data={"pace": "normal"}).text
+    client.post("/settings", data={"enabled": known, "pace": "normal", "daily": "20"})
 
 
 def test_paused_topics_are_excluded_from_daily(client):
@@ -294,6 +304,8 @@ def test_paused_topics_are_excluded_from_daily(client):
         "- {id: yy-002, topic: yyy/a, type: card, question: q, answer: a}\n"
     )
     assert "новых <b>4</b>" in client.post("/import", data={"text": batch}).text
+    with db() as conn:
+        settings.set_daily_n(conn, 1, 200)  # норма с запасом: все новые вопросы помещаются в подборку
 
     def daily_ids():
         r = client.get("/start?mode=daily", follow_redirects=False)
@@ -312,20 +324,21 @@ def test_paused_topics_are_excluded_from_daily(client):
     r = client.post("/settings", data={"enabled": sorted(known - {"zzz"})}, follow_redirects=False)
     assert r.status_code == 303
     with db() as conn:
-        assert settings.paused_topics(conn) == ["zzz"]
+        assert settings.paused_topics(conn, 1) == ["zzz"]
 
     ids = daily_ids()
     assert ids and not any(i.startswith("zz-") for i in ids)
-    assert "zzz" in client.get("/").text and "На паузе" in client.get("/").text
+    assert "zzz" in client.get("/").text and "не выбрана" in client.get("/").text
 
     # явный выбор темы паузу обходит
-    r = client.get("/start?mode=daily&topic=zzz", follow_redirects=False)
+    r = client.get("/start?mode=topic&topic=zzz", follow_redirects=False)
     assert "empty" not in r.headers["location"]
 
     # снимаем паузу
     client.post("/settings", data={"enabled": sorted(known)}, follow_redirects=False)
     with db() as conn:
-        assert settings.paused_topics(conn) == []
+        assert settings.paused_topics(conn, 1) == []
+        settings.set_daily_n(conn, 1, 20)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -417,7 +430,6 @@ def test_match_and_order_scoring(client):
 # голос и проверка моделью (OpenRouter подменён)
 # ---------------------------------------------------------------------------------------------------------------
 
-import json  # noqa: E402
 from datetime import UTC
 
 GOOD_GRADE = (
@@ -557,7 +569,7 @@ def test_llm_voice_check_and_override(client, monkeypatch):
     with db() as conn:
         spent = llm.month_spend(conn)
     assert abs(spent - (0.0018 + 0.0004 * 2)) < 1e-9
-    assert "$0.0026" in client.get("/settings").text
+    assert "$0.0026" in client.get("/admin/llm").text
 
 
 def test_llm_budget_limit_and_manual_fallback(client, monkeypatch):
@@ -664,12 +676,12 @@ def test_settings_connection_test_and_glossary(client, monkeypatch):
 
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     assert "OPENROUTER_API_KEY" in client.post("/settings/llm/test").json()["error"]
-    assert "Ключ не задан" in client.get("/settings").text
+    assert "Ключ не задан" in client.get("/admin/llm").text
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     out = client.post("/settings/llm/test").json()
     assert out["stt"]["ok"] and out["grader"]["ok"] and out["grader"]["reply"] == "ok"
-    assert "Ключ OpenRouter найден" in client.get("/settings").text
+    assert "Ключ OpenRouter найден" in client.get("/admin/llm").text
 
     # словарь терминов: латинские термины без формул, самые частые первыми
     llm.reset_glossary_cache()
@@ -768,5 +780,34 @@ def test_previews_use_the_same_limits(client):
     from app.db import db, utcnow
 
     with db() as conn:
-        pv = srs.preview_intervals(conn, "never-answered-question", utcnow())
+        pv = srs.preview_intervals(conn, 1, "never-answered-question", utcnow())
     assert pv[1] == "1 дн." and pv[2] == "1 дн." and pv[4] == "4 дн."  # новая карточка: Легко не больше 4 дней
+
+
+def test_daily_quota_keeps_some_new_questions():
+    from app.planner import split_quota
+
+    assert split_quota(20, 0, 59, 300, 0) == (18, 2)  # большой долг: новых 10%
+    assert split_quota(20, 0, 30, 300, 0) == (15, 5)  # обычно: четверть новых
+    assert split_quota(20, 0, 3, 300, 0) == (3, 17)  # повторений мало: новые занимают свободные места
+    assert split_quota(20, 0, 3, 4, 0) == (3, 4)  # новых меньше, чем мест
+    assert split_quota(20, 12, 30, 300, 5) == (8, 0)  # новые на сегодня уже взяты
+    assert split_quota(20, 20, 30, 300, 5) == (0, 0)  # норма выполнена
+    assert sum(split_quota(10, 0, 100, 100, 0)) == 10
+
+
+def test_interview_is_tests_then_oral(client):
+    import json
+
+    from app.db import db
+
+    sid = int(
+        re.search(r"/s/(\d+)", client.get("/start?mode=interview", follow_redirects=False).headers["location"]).group(1)
+    )
+    with db() as conn:
+        items = [i[0] for i in json.loads(conn.execute("SELECT items FROM sessions WHERE id=?", (sid,)).fetchone()[0])]
+        types = [conn.execute("SELECT type FROM questions WHERE id=?", (i,)).fetchone()[0] for i in items]
+    oral_from = next((k for k, t in enumerate(types) if t in ("open", "card")), len(types))
+    assert all(t in ("mcq", "multi", "match", "order") for t in types[:oral_from])
+    assert all(t in ("open", "card") for t in types[oral_from:])
+    assert 0 < oral_from <= 5 and len(types) - oral_from <= 5

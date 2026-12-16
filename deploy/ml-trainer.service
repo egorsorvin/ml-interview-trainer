@@ -1,0 +1,24 @@
+[Unit]
+Description=ML Trainer (uvicorn)
+After=network-online.target
+
+[Service]
+User=trainer
+Group=trainer
+WorkingDirectory=/opt/ml-trainer/app
+EnvironmentFile=/opt/ml-trainer/trainer.env
+Environment=TRAINER_AUTH=1 TRAINER_SECURE_COOKIE=1 TRAINER_DATA=/opt/ml-trainer/data TRAINER_QUESTIONS=/opt/ml-trainer/questions TZ=Europe/Moscow
+ExecStart=/opt/ml-trainer/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8090 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header --no-access-log
+Restart=on-failure
+RestartSec=3
+Nice=10
+CPUQuota=50%
+MemoryMax=300M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/ml-trainer/data /opt/ml-trainer/questions
+
+[Install]
+WantedBy=multi-user.target

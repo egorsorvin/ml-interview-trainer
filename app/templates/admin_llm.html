@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Проверка моделью{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+<h1>Проверка ответов моделью</h1>
+{% if saved %}<div class="banner ok">Сохранено.</div>{% endif %}
+{% if key_set %}
+  <div class="banner ok">Ключ OpenRouter найден в .env.</div>
+{% else %}
+  <div class="banner warn">Ключ не задан. Создай файл <code>.env</code> рядом с <code>run.bat</code> со строкой <code>OPENROUTER_API_KEY=твой_ключ</code> и перезапусти приложение. Без ключа работает ручная оценка по рубрике.</div>
+{% endif %}
+<form method="post" action="/settings/llm">
+  <div class="card">
+    <label class="small muted">Модель распознавания речи
+      <input type="text" name="stt_model" value="{{ llm_cfg.stt_model }}"></label>
+    <label class="small muted" style="display:block;margin-top:10px">Модель проверки ответа
+      <input type="text" name="grader_model" value="{{ llm_cfg.grader_model }}"></label>
+    <label class="small muted" style="display:block;margin-top:10px">Месячный лимит расходов, $ (0 — без лимита)
+      <input type="text" name="monthly_limit" value="{{ llm_cfg.monthly_limit }}" inputmode="decimal"></label>
+    <label class="opt static" style="cursor:pointer;margin:12px 0 0">
+      <input type="checkbox" name="deny_collection" {{ 'checked' if llm_cfg.deny_collection }}>
+      <span>Запрещать провайдерам хранить данные запросов <span class="muted small">(если у модели нет такого провайдера, запрос вернёт ошибку)</span></span>
+    </label>
+    <p class="muted small" style="margin:.8rem 0 0">Потрачено в этом месяце: <b>${{ '%.4f'|format(spend) }}</b>
+      {% if llm_cfg.monthly_limit > 0 %}из ${{ '%.2f'|format(llm_cfg.monthly_limit) }}{% endif %}.
+      Названия моделей — как на openrouter.ai (например, <code>elevenlabs/scribe-v2</code>, <code>openai/gpt-transcribe</code>, <code>anthropic/claude-haiku-5.5</code>).</p>
+  </div>
+  <div class="actions">
+    <button class="btn primary" type="submit">Сохранить</button>
+    <button class="btn" type="button" id="llm-test" {{ 'disabled' if not key_set }}>Проверить подключение</button>
+  </div>
+  <pre id="llm-test-out" class="muted small" style="white-space:pre-wrap" hidden></pre>
+</form>
+<p class="muted small">У обычного пользователя дополнительно дневной лимит ${{ daily_limit }} (<code>TRAINER_USER_DAILY_LLM_LIMIT</code>).</p>
+{% endblock %}

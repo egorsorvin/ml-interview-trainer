@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import base64
+import functools
 import io
 import json
 import re
@@ -22,7 +23,8 @@ import httpx
 from pydantic import BaseModel, ValidationError, field_validator
 
 from . import config, settings, srs
-from .db import iso, local_month_start, utcnow
+from .auth import LOCAL_USER, User
+from .db import iso, local_day_start, local_month_start, utcnow
 
 _TRANSPORT: httpx.AsyncBaseTransport | None = None  # подменяется в тестах
 
@@ -35,6 +37,10 @@ class BudgetExceeded(LLMError):
     pass
 
 
+class Busy(LLMError):
+    """Слишком много одновременных запросов к моделям."""
+
+
 # ---------- учёт расходов ----------
 
 
@@ -44,11 +50,26 @@ def month_spend(conn: sqlite3.Connection) -> float:
     )
 
 
-def ensure_budget(conn: sqlite3.Connection) -> None:
+def day_spend(conn: sqlite3.Connection, uid: int) -> float:
+    return float(
+        conn.execute(
+            "SELECT COALESCE(SUM(cost),0) FROM api_calls WHERE user_id=? AND ts>=?", (uid, local_day_start())
+        ).fetchone()[0]
+    )
+
+
+def ensure_budget(conn: sqlite3.Connection, user: User = LOCAL_USER) -> None:
     limit = settings.llm_cfg(conn)["monthly_limit"]
     if limit > 0 and month_spend(conn) >= limit:
+        if not user.is_admin:
+            raise BudgetExceeded("Проверка ответов моделью сейчас недоступна. Оцени ответ сам по эталону.")
         raise BudgetExceeded(
             f"Месячный лимит расходов на проверку (${limit:.2f}) исчерпан. Подними его в настройках или отвечай без проверки."
+        )
+    # у обычного пользователя ещё и дневной лимит: один человек не выбирает весь месячный бюджет
+    if not user.is_admin and day_spend(conn, user.id) >= config.USER_DAILY_LLM_LIMIT:
+        raise BudgetExceeded(
+            "Дневной лимит проверок моделью исчерпан, завтра он обновится. Оцени ответ сам по эталону."
         )
 
 
@@ -61,10 +82,13 @@ def record_call(
     session_id: int | None,
     question_id: str | None,
     detail: dict,
+    user_id: int = LOCAL_USER.id,
 ) -> int:
     cur = conn.execute(
-        "INSERT INTO api_calls(ts, kind, model, cost, estimated, session_id, question_id, detail) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO api_calls(user_id, ts, kind, model, cost, estimated, session_id, question_id, detail)"
+        " VALUES(?,?,?,?,?,?,?,?,?)",
         (
+            user_id,
             iso(utcnow()),
             kind,
             model,
@@ -85,8 +109,15 @@ def enabled() -> bool:
 # ---------- HTTP ----------
 
 
+@functools.cache
+def _ssl_context():
+    """Загрузка сертификатов — десятые доли секунды процессора, поэтому один раз на процесс, а не на каждый запрос."""
+    return httpx.create_ssl_context()
+
+
 def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
+        verify=_ssl_context(),
         base_url=config.OPENROUTER_BASE_URL,
         timeout=httpx.Timeout(120.0, connect=15.0),
         transport=_TRANSPORT,
@@ -108,18 +139,38 @@ def _error_text(resp: httpx.Response) -> str:
     return f"{resp.status_code}: {msg}"
 
 
+# результат последнего обращения к OpenRouter — для /health (например, истёкший ключ даёт HTTP 401)
+last_call: dict = {"ok": None, "error": None, "ts": None}
+
+
+_in_flight = 0
+
+
 async def _post(path: str, body: dict) -> httpx.Response:
+    global _in_flight
     if not enabled():
+        last_call.update(ok=False, error="нет ключа", ts=iso(utcnow()))
         raise LLMError(
             "Не задан ключ OPENROUTER_API_KEY: добавь его в файл .env рядом с run.bat и перезапусти приложение."
         )
+    if _in_flight >= config.MAX_LLM_IN_FLIGHT:
+        raise Busy("Сейчас много проверок одновременно. Попробуй ещё раз через несколько секунд.")
+    _in_flight += 1
     try:
         async with _client() as client:
-            return await client.post(path, json=body)
+            resp = await client.post(path, json=body)
+        # 400/422 — запрос повторяется без неподдерживаемого параметра, это не сбой провайдера
+        failed = resp.status_code >= 400 and resp.status_code not in (400, 422)
+        last_call.update(ok=not failed, error=f"HTTP {resp.status_code}" if failed else None, ts=iso(utcnow()))
+        return resp
     except httpx.TimeoutException as e:
+        last_call.update(ok=False, error="таймаут", ts=iso(utcnow()))
         raise LLMError("OpenRouter не ответил вовремя. Попробуй ещё раз.") from e
     except httpx.HTTPError as e:
+        last_call.update(ok=False, error="нет связи", ts=iso(utcnow()))
         raise LLMError(f"Не удалось связаться с OpenRouter: {e.__class__.__name__}") from e
+    finally:
+        _in_flight -= 1
 
 
 def _auth_hint(resp: httpx.Response) -> str:
@@ -193,12 +244,13 @@ async def transcribe(
     session_id: int | None = None,
     question_id: str | None = None,
     allow_empty: bool = False,
+    user: User = LOCAL_USER,
 ) -> dict:
     if not wav or len(wav) < 1000:
         raise LLMError("Запись пустая или слишком короткая.")
     if len(wav) > config.MAX_AUDIO_BYTES:
         raise LLMError("Запись слишком длинная (больше 24 МБ). Раздели ответ на части.")
-    ensure_budget(conn)
+    ensure_budget(conn, user)
     cfg = settings.llm_cfg(conn)
     seconds = wav_seconds(wav)
     terms = glossary(conn)
@@ -240,6 +292,7 @@ async def transcribe(
         session_id,
         question_id,
         {"seconds": seconds, "chars": len(text), "keyterms": used_terms},
+        user.id,
     )
     if not text and not allow_empty:
         raise LLMError("Речь не распознана: запись тихая или пустая. Проверь микрофон и попробуй ещё раз.")
@@ -253,13 +306,14 @@ class Point(BaseModel):
     text: str = ""
     status: Literal["hit", "partial", "miss"]
     comment: str = ""
+    quote: str = ""  # дословный фрагмент ответа, подтверждающий вердикт
 
     @field_validator("status", mode="before")
     @classmethod
     def _status(cls, v):
         return str(v).strip().lower()
 
-    @field_validator("text", "comment", mode="before")
+    @field_validator("text", "comment", "quote", mode="before")
     @classmethod
     def _str(cls, v):
         return "" if v is None else str(v).strip()
@@ -304,6 +358,33 @@ major_error = true только если ошибка искажает суть 
 Верни ТОЛЬКО JSON без пояснений и без markdown-ограждения, по схеме:
 {"points": [{"text": "формулировка пункта", "status": "hit|partial|miss", "comment": "..."}], \
 "mistakes": ["..."], "major_error": false, "feedback": "..."}"""
+
+
+RULE = """
+
+Правило разметки для каждого пункта (строго):
+- hit — в ответе названы ВСЕ части пункта (каждый элемент перечисления, условие, следствие);
+- partial — названа только часть: не все элементы перечисления, или суть без ключевого условия/следствия;
+- miss — ничего из пункта не названо, или сказано неверно.
+Суть без точного термина засчитывается. Если пункт требует «хотя бы один» пример, partial не ставь:
+один верный пример — hit, ни одного — miss. Не завышай: общие слова без конкретики — miss."""
+
+QUOTE = """
+
+В каждый элемент points добавь поле "quote": для hit и partial — дословный непрерывный фрагмент из <user_answer> \
+(от 3 до 15 слов, без изменений и пропусков), который подтверждает вердикт; для miss — пустая строка."""
+
+# судья v2 в сервисе: промпт v0 + правило разметки (v1) + цитаты. Сравнение вариантов — eval/measure_judge.py
+GRADER_PROMPT = SYSTEM_PROMPT + RULE + QUOTE
+
+
+def _norm(s: str) -> str:
+    return " ".join(re.findall(r"\w+", s.lower()))
+
+
+def quote_found(quote: str, answer: str) -> bool:
+    """Цитата действительно есть в ответе (регистр и пунктуация не важны)."""
+    return bool(_norm(quote)) and _norm(quote) in _norm(answer)
 
 
 def _build_user_message(q: dict, answer: str) -> str:
@@ -390,15 +471,18 @@ async def _chat(messages: list[dict], model: str, max_tokens: int = 1800) -> tup
     return content, float(cost), estimated
 
 
-async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: int | None = None) -> dict:
+async def grade(
+    conn: sqlite3.Connection, q: dict, answer: str, *, session_id: int | None = None, user: User = LOCAL_USER
+) -> dict:
     """Оценивает ответ по эталону. Возвращает результат и id сохранённой проверки (check_id)."""
-    ensure_budget(conn)
+    ensure_budget(conn, user)
     cfg = settings.llm_cfg(conn)
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": GRADER_PROMPT},
         {"role": "user", "content": _build_user_message(q, answer)},
     ]
     total_cost, any_estimated, out, last_err = 0.0, False, None, ""
+    started = time.perf_counter()
     for _attempt in range(2):
         content, cost, est = await _chat(messages, cfg["grader_model"])
         total_cost += cost
@@ -417,7 +501,15 @@ async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: i
             ]
     if out is None:
         record_call(
-            conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], {"error": last_err}
+            conn,
+            "grade",
+            cfg["grader_model"],
+            total_cost,
+            any_estimated,
+            session_id,
+            q["id"],
+            {"error": last_err},
+            user.id,
         )
         raise LLMError("Модель вернула ответ в неверном формате дважды. Попробуй ещё раз или оцени вручную.")
 
@@ -425,6 +517,13 @@ async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: i
     suggested = srs.rating_from_fraction(frac)
     if out.major_error:
         suggested = min(suggested, 2)
+    quotes_missing = 0
+    for p in out.points:
+        if p.status == "miss":
+            p.quote = ""
+        elif not quote_found(p.quote, answer):  # выдуманную цитату не показываем
+            p.quote = ""
+            quotes_missing += 1
     result = {
         "points": [p.model_dump() for p in out.points],
         "mistakes": out.mistakes,
@@ -434,16 +533,22 @@ async def grade(conn: sqlite3.Connection, q: dict, answer: str, *, session_id: i
         "suggested": suggested,
         "model": cfg["grader_model"],
         "transcript": answer,
+        "quotes_missing": quotes_missing,
+        "seconds": round(time.perf_counter() - started, 2),
     }
-    check_id = record_call(conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], result)
+    check_id = record_call(
+        conn, "grade", cfg["grader_model"], total_cost, any_estimated, session_id, q["id"], result, user.id
+    )
     return {**result, "check_id": check_id, "cost": total_cost}
 
 
-def load_check(conn: sqlite3.Connection, check_id: int, session_id: int, question_id: str) -> dict | None:
-    """Результат ранее выполненной проверки, если он относится к этой сессии и этому вопросу."""
+def load_check(
+    conn: sqlite3.Connection, check_id: int, session_id: int, question_id: str, uid: int = LOCAL_USER.id
+) -> dict | None:
+    """Результат ранее выполненной проверки, если он относится к этой сессии, вопросу и пользователю."""
     row = conn.execute(
-        "SELECT detail FROM api_calls WHERE id=? AND kind='grade' AND session_id=? AND question_id=?",
-        (check_id, session_id, question_id),
+        "SELECT detail FROM api_calls WHERE id=? AND kind='grade' AND session_id=? AND question_id=? AND user_id=?",
+        (check_id, session_id, question_id, uid),
     ).fetchone()
     if not row:
         return None

@@ -1,0 +1,9 @@
+<nav class="tabs">
+  {% set p = request.url.path %}
+  <a href="/admin" class="{{ 'on' if p == '/admin' }}">Пользователи</a>
+  <a href="/import" class="{{ 'on' if p.startswith('/import') }}">Импорт</a>
+  <a href="/admin/batches" class="{{ 'on' if p.startswith('/admin/batches') }}">Батчи</a>
+  <a href="/flagged" class="{{ 'on' if p.startswith('/flagged') }}">Ошибки</a>
+  <a href="/admin/delete" class="{{ 'on' if p.startswith('/admin/delete') }}">Стереть</a>
+  <a href="/admin/llm" class="{{ 'on' if p.startswith('/admin/llm') }}">Модель</a>
+</nav>

@@ -1,0 +1,9 @@
+[Unit]
+Description=ML Trainer nightly backup
+
+[Timer]
+OnCalendar=*-*-* 04:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

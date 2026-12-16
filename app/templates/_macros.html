@@ -1,7 +1,7 @@
 {% macro meta(q) %}
 <div class="meta">
   <span class="chip">{{ TYPE_LABELS[q.type] }}</span>
-  <a class="chip topic" href="/questions?topic={{ q.topic }}">{{ q.topic }}</a>
+  <a class="chip topic" href="/questions?topic={{ q.topic }}">{{ q.topic|topic_full }}</a>
   <span class="chip" title="Сложность">{{ '●' * q.difficulty }}{{ '○' * (3 - q.difficulty) }}</span>
   {% for t in q.tags %}<span class="chip">#{{ t }}</span>{% endfor %}
 </div>
@@ -64,7 +64,7 @@
     {% for p in res.points %}
       <li class="v-{{ p.status }}">
         <span class="v-ico">{{ {'hit': '✓', 'partial': '≈', 'miss': '✗'}[p.status] }}</span>
-        <div>{{ p.text|md_inline }}{% if p.comment %}<div class="muted small">{{ p.comment|md_inline }}</div>{% endif %}</div>
+        <div>{{ p.text|md_inline }}{% if p.quote %}<div class="small quote">«{{ p.quote }}»</div>{% endif %}{% if p.comment %}<div class="muted small">{{ p.comment|md_inline }}</div>{% endif %}</div>
       </li>
     {% endfor %}
   </ul>

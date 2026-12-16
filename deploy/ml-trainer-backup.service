@@ -1,0 +1,12 @@
+[Unit]
+Description=ML Trainer nightly backup
+
+[Service]
+Type=oneshot
+User=trainer
+Group=trainer
+Nice=19
+ExecStart=/opt/ml-trainer/venv/bin/python /opt/ml-trainer/backup.py
+ProtectSystem=strict
+ReadWritePaths=/opt/ml-trainer/backups /opt/ml-trainer/data
+ReadOnlyPaths=/opt/ml-trainer/questions
